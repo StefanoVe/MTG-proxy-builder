@@ -444,7 +444,8 @@ export async function compose(canvas: HTMLCanvasElement, card: Card, back = fals
     fitLine(ctx, text, rect, fallback, font, colorForText(area), textAlign(area), textSize(area));
   const mana = manaTokens(card.fields.mana);
   const manaGap = 4;
-  const diameter = Math.min(41, title.h * 0.78, (title.w * 0.62 - manaGap * Math.max(0, mana.length - 1)) / Math.max(1, mana.length));
+  const diameter = Math.min(41, title.h * 0.78, (title.w * 0.62 - manaGap * Math.max(0, mana.length - 1)) / Math.max(1, mana.length))
+    * (card.manaScale ?? 100) / 100;
   const manaWidth = mana.length * diameter + manaGap * Math.max(0, mana.length - 1);
   if (!hidden.has('title')) drawLine('title', card.fields.name, { ...title, w: title.w - manaWidth - (mana.length ? 10 : 0) });
   if (!hidden.has('title')) mana.forEach((token, index) => {

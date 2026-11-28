@@ -161,6 +161,8 @@ const cardSideSchema = z.object({
   frameOverride: z.boolean().optional(),
   /** Per-card maximum text size, layered over the frame's text styles. */
   textStyleOverrides: z.partialRecord(z.enum(frameTextAreas), z.object({ size: z.number().int().min(8).max(96).optional() })).optional(),
+  /** Per-card mana cost size, as a percentage of the default symbol size. */
+  manaScale: z.number().int().min(30).max(100).optional(),
   dividerOverrides: z.object({ titleDivider: z.boolean().optional(), divider: z.boolean().optional() }).optional(),
   statsOverrides: statsAppearanceSchema.optional(),
   textAlignOverrides: z.partialRecord(z.enum(frameTextAreas), frameTextAlignSchema).optional(),
@@ -284,8 +286,8 @@ export function sideState(card: Card): NonNullable<Card['backSide']> {
 }
 
 export function sideFrameSettings(card: Card) {
-  const { frame, zoneOverrides, hiddenZones, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides, frameOverride } = card;
-  return { frame, zoneOverrides, hiddenZones, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides, frameOverride };
+  const { frame, zoneOverrides, hiddenZones, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides, manaScale, frameOverride } = card;
+  return { frame, zoneOverrides, hiddenZones, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides, manaScale, frameOverride };
 }
 
 export function rebaseBackSide(card: Card, source: CardData): Card['backSide'] {
@@ -312,6 +314,7 @@ export function isCardModified(card: Card): boolean {
     || Object.values(card.zoneOverrides ?? {}).some(value => value !== undefined)
     || Object.values(card.textAlignOverrides ?? {}).some(value => value !== undefined)
     || Object.values(card.textStyleOverrides ?? {}).some(value => value?.size !== undefined)
+    || card.manaScale !== undefined
     || card.frameOverride
     || Object.values(card.statsOverrides ?? {}).some(value => value !== undefined)
     || Object.values(card.dividerOverrides ?? {}).some(value => value !== undefined)) return true;

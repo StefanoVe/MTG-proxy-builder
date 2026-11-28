@@ -253,11 +253,16 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
       visual: <span className="size-visual" style={{ fontSize: `${(14 * step.value) / frameSize}px` }}>Aa</span>
     }))
   ];
+  const manaScaleOptions: VisualOption<number | ''>[] = [
+    { value: '', label: t('inheritFrameAlignment'), visual: <span className="size-visual is-inherit">Aa</span> },
+    ...[80, 65, 50].map(value => ({ value, label: `${value}%`, visual: <span className="size-visual">{value}</span> }))
+  ];
   const tweakCount = Object.keys(card.zoneOverrides ?? {}).length + (card.hiddenZones?.length ?? 0)
     + Object.values(card.dividerOverrides ?? {}).filter(value => value !== undefined).length
     + (Object.values(card.statsOverrides ?? {}).some(value => value !== undefined) ? 1 : 0)
     + Object.keys(card.textAlignOverrides ?? {}).length
-    + Object.values(card.textStyleOverrides ?? {}).filter(value => value?.size !== undefined).length;
+    + Object.values(card.textStyleOverrides ?? {}).filter(value => value?.size !== undefined).length
+    + (card.manaScale !== undefined ? 1 : 0);
 
   function setField(field: keyof Card['fields'], value: string) {
     if (value === visibleFields[field]) return;
@@ -538,6 +543,9 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
                   custom={sizeOverride !== undefined ? { min: 8, max: 96, unit: 'px' } : undefined}
                   onChange={size => setTextSize(sizeArea, size === '' ? undefined : clampInt(size, 8, 96))}
                   help={t('textShrinkHelp')} />}
+                {textArea === 'title' && <VisualChoice label={t('manaCostSize')} value={card.manaScale ?? ''} options={manaScaleOptions}
+                  custom={card.manaScale !== undefined ? { min: 30, max: 100, unit: '%' } : undefined}
+                  onChange={scale => update({ manaScale: scale === '' || scale >= 100 ? undefined : clampInt(scale, 30, 100), ...(original ? { frame: printingEditFrame } : {}) })} />}
               </section>}
               {layoutZone === 'stats' && <section className="tweak-block">
                 <StatsAppearanceControls value={card.statsOverrides} inherit change={statsOverrides => update({ statsOverrides })} />
@@ -546,7 +554,7 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
 
             <button type="button" className="icon-label" disabled={tweakCount === 0} onClick={() => update({
               zoneOverrides: undefined, hiddenZones: undefined, dividerOverrides: undefined, statsOverrides: undefined,
-              textAlignOverrides: undefined, textStyleOverrides: undefined
+              textAlignOverrides: undefined, textStyleOverrides: undefined, manaScale: undefined
             })}><Icon name="reset" /><span>{t('tweaksResetAll')}</span></button>
           </div>}
         </section>}

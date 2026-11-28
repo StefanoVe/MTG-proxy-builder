@@ -44,6 +44,7 @@ export const inspectorMessages = {
   elementHint: ["Oppure clicca l’elemento sulla carta.", "Or click the element on the card."],
   resetElementPosition: ["Ripristina posizione", "Reset position"],
   textMaxSize: ["Dimensione massima del testo", "Maximum text size"],
+  manaCostSize: ["Dimensione del costo in mana", "Mana cost size"],
   textShrinkHelp: ["Il testo si riduce da solo se non entra.", "Text shrinks on its own if it doesn’t fit."],
   inspectorSizeSmall: ["Piccolo", "Small"],
   inspectorSizeNormal: ["Normale", "Normal"],

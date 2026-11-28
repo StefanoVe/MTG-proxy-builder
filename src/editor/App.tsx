@@ -35,7 +35,7 @@ import { detectedArtZone, pngArtZone } from './compose.js';
 type ExportMode = 'sheet' | 'cards';
 type Panel = 'deck' | 'deck-settings' | 'batch' | 'print' | ExportMode | 'printings' | 'frames' | 'switch-project';
 type WorkspacePane = 'deck' | 'preview' | 'properties';
-type FrameSettings = Pick<Card, 'zoneOverrides' | 'hiddenZones' | 'dividerOverrides' | 'statsOverrides' | 'textAlignOverrides' | 'textStyleOverrides'>;
+type FrameSettings = Pick<Card, 'zoneOverrides' | 'hiddenZones' | 'dividerOverrides' | 'statsOverrides' | 'textAlignOverrides' | 'textStyleOverrides' | 'manaScale'>;
 const workspacePanes: WorkspacePane[] = ['deck', 'preview', 'properties'];
 const usesArt = (card: Card) => card.source.editable && card.frame.kind !== 'printing';
 const imageKey = (projectId: string, card: Card) => `${projectId}/${card.id}/${card.source.printingId}/${usesArt(card) ? 'art' : 'scan'}`;
@@ -1124,8 +1124,8 @@ export function App() {
           change: changeFrameMirror
         } : undefined}
         copyFrame={canCopyFrame ? () => {
-          const { frame, zoneOverrides, hiddenZones, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides } = selectedRendered;
-          setCopiedFrame(structuredClone({ frame, settings: { zoneOverrides, hiddenZones, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides } }));
+          const { frame, zoneOverrides, hiddenZones, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides, manaScale } = selectedRendered;
+          setCopiedFrame(structuredClone({ frame, settings: { zoneOverrides, hiddenZones, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides, manaScale } }));
           setNotice({ key: 'frameCopied' });
         } : undefined}
         pasteFrame={copiedFrame && !mirror ? () => {
@@ -1137,7 +1137,7 @@ export function App() {
         resetCard={() => setConfirmResetCard(true)}
         update={patch => {
           const converts = selectedRendered.frame.kind === 'printing' && !mirror && patch.frame?.kind === 'template'
-            && ('fields' in patch || 'textAlignOverrides' in patch || 'statsOverrides' in patch || 'textStyleOverrides' in patch);
+            && ('fields' in patch || 'textAlignOverrides' in patch || 'statsOverrides' in patch || 'textStyleOverrides' in patch || 'manaScale' in patch);
           updateSide(card.id, patch, true);
           if (converts) setNotice({ key: 'convertedToTemplate', template: t(templateNames[printingEditFrame.template]), undo: true });
         }}
