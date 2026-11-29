@@ -16,6 +16,8 @@ Crea e stampa proxy di Magic: The Gathering su macOS e Windows. Importa una deck
 
 Gli installer delle release automatiche sono distribuiti senza firma di distribuzione o notarizzazione.
 
+L’app si aggiorna da sola: cliccando l’avviso di nuova versione scarica l’installer, si chiude e un processo separato la sostituisce e la riapre. Su macOS copia l’app dal DMG e il download fatto dall’app non riceve l’attributo di quarantena, quindi Gatekeeper non ripete l’avviso. Su Windows esegue l’installer NSIS in modalità silenziosa. Se la cartella dell’app non è scrivibile, si apre la pagina delle release.
+
 ## Dalla decklist alla stampa
 
 Scegli **Italiano** o **English** nella barra superiore. Al primo avvio l’app usa la lingua di sistema se supportata, altrimenti l’inglese. La scelta viene ricordata ai successivi avvii.

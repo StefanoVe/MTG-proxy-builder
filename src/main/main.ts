@@ -4,9 +4,9 @@ import { app, BrowserWindow, dialog, ipcMain, protocol, shell } from 'electron';
 import type { IpcMainInvokeEvent, OpenDialogOptions } from 'electron';
 import { execFile } from 'node:child_process';
 import { constants, mkdtempSync, rmSync } from 'node:fs';
-import { copyFile, readdir, rename, rm } from 'node:fs/promises';
+import { access, copyFile, readdir, rename, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { z } from 'zod';
@@ -14,7 +14,8 @@ import { projectSchema } from '../shared/model.js';
 import { cardArchiveLimit, pdfMaxBytes } from '../shared/print.js';
 import { openCardArchive } from './card-archive.js';
 import { getCard, printings, resolveDeck, search } from './catalog.js';
-import { checkForUpdate, releasesURL } from './updates.js';
+import { startMacUpdate, startWindowsUpdate } from './install-update.js';
+import { checkForUpdate, findUpdateAsset, releasesURL } from './updates.js';
 import { atomicWrite, getProject, imageLimit, imageResponse, listProjects, readLimitedFile, saveProject, storeImage } from './storage.js';
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'proxy-asset', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
@@ -74,6 +75,21 @@ handle('locale:get', z.tuple([]), () => locale);
 handle('locale:set', z.tuple([z.enum(locales)]), next => { locale = next; });
 handle('updates:check', z.tuple([]), () => checkForUpdate(app.getVersion()));
 handle('updates:open-releases', z.tuple([]), () => shell.openExternal(releasesURL));
+handle('updates:install', z.tuple([]), async () => {
+  const appPath = resolve(process.execPath, '../../..');
+  const mac = process.platform === 'darwin' && appPath.endsWith('.app');
+  const windows = process.platform === 'win32' && process.arch === 'x64';
+  const asset = app.isPackaged && (mac || windows)
+    ? await findUpdateAsset(mac ? `-${process.arch}.dmg` : '-x64.exe') : null;
+  const writable = asset && (windows || await access(dirname(appPath), constants.W_OK).then(() => true, () => false));
+  if (!asset || !writable) {
+    await shell.openExternal(releasesURL);
+    return false;
+  }
+  await (mac ? startMacUpdate(asset, appPath, process.pid) : startWindowsUpdate(asset));
+  app.quit();
+  return true;
+});
 handle('projects:list', z.tuple([]), listProjects);
 handle('fonts:list', z.tuple([]), listSystemFonts);
 handle('projects:open', z.tuple([idSchema]), getProject);

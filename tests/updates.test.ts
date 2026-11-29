@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkForUpdate } from '../src/main/updates.ts';
+import { checkForUpdate, findUpdateAsset } from '../src/main/updates.ts';
 
 test('compares the numeric app version in GitHub release tags', async t => {
   let tag = 'v0.10.0-build.25';
@@ -25,4 +25,21 @@ test('silently skips unsuccessful and unpublished release responses', async t =>
 
   fetch.mock.mockImplementationOnce(async () => { throw new TypeError('Failed to fetch'); });
   assert.equal(await checkForUpdate('0.9.9'), null);
+});
+
+test('picks the dmg matching the architecture from the official release only', async t => {
+  const base = 'https://github.com/StefanoVe/mtg-proxy-builder/releases/download/v1.0.0-build.1/';
+  let assets: unknown[] = [
+    { name: 'App-1.0.0-x64.dmg', browser_download_url: `${base}App-1.0.0-x64.dmg`, size: 5 },
+    { name: 'App-1.0.0-arm64.dmg', browser_download_url: `${base}App-1.0.0-arm64.dmg`, size: 7 }
+  ];
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ tag_name: 'v1.0.0-build.1', assets }));
+  assert.deepEqual(await findUpdateAsset('-arm64.dmg'), { url: `${base}App-1.0.0-arm64.dmg`, size: 7 });
+  assert.equal(await findUpdateAsset('-ia32.dmg'), null);
+
+  assets = [...assets, { name: 'App-1.0.0-x64.exe', browser_download_url: `${base}App-1.0.0-x64.exe`, size: 9 }];
+  assert.deepEqual(await findUpdateAsset('-x64.exe'), { url: `${base}App-1.0.0-x64.exe`, size: 9 });
+
+  assets = [{ name: 'App-1.0.0-arm64.dmg', browser_download_url: 'https://evil.example/App-arm64.dmg', size: 7 }];
+  assert.equal(await findUpdateAsset('-arm64.dmg'), null);
 });

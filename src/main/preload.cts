@@ -7,6 +7,7 @@ const bridge: ProxyAPI = {
   setLocale: locale => ipcRenderer.invoke('locale:set', locale),
   checkForUpdate: () => ipcRenderer.invoke('updates:check'),
   openReleases: () => ipcRenderer.invoke('updates:open-releases'),
+  installUpdate: () => ipcRenderer.invoke('updates:install'),
   fonts: () => ipcRenderer.invoke('fonts:list'),
   projects: () => ipcRenderer.invoke('projects:list'),
   open: id => ipcRenderer.invoke('projects:open', id),
