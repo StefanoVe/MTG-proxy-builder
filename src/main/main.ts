@@ -255,7 +255,7 @@ function createWindow() {
   void editor.loadFile(rendererPath);
 }
 
-const mcpEnabled = false;
+const mcpEnabled = true;
 const mcpRequested = process.argv.includes('--mcp');
 if (mcpRequested && !mcpEnabled) {
   console.error('MCP support is temporarily disabled.');

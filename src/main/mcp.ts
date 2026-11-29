@@ -188,11 +188,14 @@ function createServer() {
 
 export function startMcp() {
   const server = serveStdio(createServer, { onerror: error => console.error(error.message) });
-  const stop = () => {
-    process.stdin.off('end', stop);
-    process.stdin.off('close', stop);
+  const stop = (event: string) => () => {
+    console.error(`MCP stdin ${event}; shutting down.`);
+    process.stdin.off('end', onEnd);
+    process.stdin.off('close', onClose);
     void server.close().finally(() => app.quit());
   };
-  process.stdin.once('end', stop);
-  process.stdin.once('close', stop);
+  const onEnd = stop('end');
+  const onClose = stop('close');
+  process.stdin.once('end', onEnd);
+  process.stdin.once('close', onClose);
 }
