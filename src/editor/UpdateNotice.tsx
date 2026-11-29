@@ -9,13 +9,17 @@ export function UpdateNotice() {
   const { t } = useI18n();
   const [version, setVersion] = useState<string | null>(null);
   const [state, setState] = useState<'idle' | 'installing' | 'failed'>('idle');
+  const [progress, setProgress] = useState(0);
   const canInstall = /Macintosh|Windows/.test(navigator.userAgent);
 
   function install() {
     if (state === 'installing') return;
+    setProgress(0);
     setState('installing');
     window.proxy.installUpdate().then(installing => { if (!installing) setState('idle'); }).catch(() => setState('failed'));
   }
+
+  useEffect(() => window.proxy.onUpdateProgress(setProgress), []);
 
   useEffect(() => {
     let active = true;
@@ -45,6 +49,8 @@ export function UpdateNotice() {
       <button className="icon-button" aria-label={t('dismissUpdate')} title={t('dismissUpdate')} onClick={() => setVersion(null)}>
         <Icon name="close" />
       </button>
+      {state === 'installing' && <div className="update-notice-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100}
+        aria-valuenow={Math.round(progress * 100)} style={{ inlineSize: `${progress * 100}%` }} />}
     </>}
   </div>;
 }

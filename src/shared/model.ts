@@ -216,6 +216,7 @@ export type ProxyAPI = {
   checkForUpdate(): Promise<string | null>;
   openReleases(): Promise<void>;
   installUpdate(): Promise<boolean>;
+  onUpdateProgress(listener: (fraction: number) => void): () => void;
   fonts(): Promise<string[]>;
   projects(): Promise<Array<Pick<Project, 'id' | 'name'>>>;
   open(id: string): Promise<Project>;

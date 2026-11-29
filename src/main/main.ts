@@ -86,7 +86,13 @@ handle('updates:install', z.tuple([]), async () => {
     await shell.openExternal(releasesURL);
     return false;
   }
-  await (mac ? startMacUpdate(asset, appPath, process.pid) : startWindowsUpdate(asset));
+  let sent = 0;
+  const progress = (fraction: number) => {
+    if (fraction < 1 && fraction - sent < 0.01) return;
+    sent = fraction;
+    window?.webContents.send('updates:progress', fraction);
+  };
+  await (mac ? startMacUpdate(asset, appPath, process.pid, progress) : startWindowsUpdate(asset, progress));
   app.quit();
   return true;
 });

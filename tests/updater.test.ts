@@ -98,7 +98,11 @@ test('macOS: replaces the installed app after it exits, clears quarantine and re
   t.after(() => server.close());
   const before = leftovers().length;
 
-  await startMacUpdate({ url: `${server.base}/update.dmg`, size: dmg.length }, app, running.pid!);
+  const progress: number[] = [];
+  await startMacUpdate({ url: `${server.base}/update.dmg`, size: dmg.length }, app, running.pid!, fraction => progress.push(fraction));
+  assert.ok(progress.length > 0);
+  assert.equal(progress.at(-1), 1);
+  assert.deepEqual(progress, [...progress].sort((a, b) => a - b));
 
   // The script is still waiting: the app is untouched while its process lives.
   assert.equal(readFileSync(join(app, 'Contents', 'version'), 'utf8'), 'old');

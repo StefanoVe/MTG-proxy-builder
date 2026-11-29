@@ -8,6 +8,11 @@ const bridge: ProxyAPI = {
   checkForUpdate: () => ipcRenderer.invoke('updates:check'),
   openReleases: () => ipcRenderer.invoke('updates:open-releases'),
   installUpdate: () => ipcRenderer.invoke('updates:install'),
+  onUpdateProgress: listener => {
+    const forward = (_event: unknown, fraction: number) => listener(fraction);
+    ipcRenderer.on('updates:progress', forward);
+    return () => { ipcRenderer.removeListener('updates:progress', forward); };
+  },
   fonts: () => ipcRenderer.invoke('fonts:list'),
   projects: () => ipcRenderer.invoke('projects:list'),
   open: id => ipcRenderer.invoke('projects:open', id),

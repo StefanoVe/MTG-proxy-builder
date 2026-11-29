@@ -12,6 +12,15 @@
   border-radius: 8px;
   background: var(--surface);
   box-shadow: 0 6px 20px #0008;
+  overflow: hidden;
+}
+.update-notice-progress {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  block-size: 3px;
+  background: var(--accent);
+  transition: inline-size 0.15s linear;
 }
 .update-notice .update-notice-link {
   display: flex;
