@@ -403,7 +403,7 @@ export async function compose(canvas: HTMLCanvasElement, card: Card, back = fals
   const { cardColor, border, panel } = resolveCardColors(card, appearance?.symbolOverrides);
   const textColor = appearance?.textColor ?? '#24211e';
   const colorForText = (area: FrameTextArea) => autoTextColors[area] ? cardColor : textColor;
-  const font = canvasFontFamily(appearance?.fontFamily);
+  const fontFor = (area: FrameTextArea) => canvasFontFamily(appearance?.textStyles?.[area]?.fontFamily ?? appearance?.fontFamily);
   const classic = card.frame.kind === 'classic';
   const illustration = box(zones.art);
   if (!overlay && !template) {
@@ -441,7 +441,7 @@ export async function compose(canvas: HTMLCanvasElement, card: Card, back = fals
   const textAlign = (area: FrameTextArea) =>
     card.textAlignOverrides?.[area] ?? appearance?.textStyles?.[area]?.align ?? defaultFrameTextAlign(area);
   const drawLine = (area: FrameTextArea, text: string, rect: Rect, fallback = defaultFrameTextSizes[area]) =>
-    fitLine(ctx, text, rect, fallback, font, colorForText(area), textAlign(area), textSize(area));
+    fitLine(ctx, text, rect, fallback, fontFor(area), colorForText(area), textAlign(area), textSize(area));
   const mana = manaTokens(card.fields.mana);
   const manaGap = 4;
   const diameter = Math.min(41, title.h * 0.78, (title.w * 0.62 - manaGap * Math.max(0, mana.length - 1)) / Math.max(1, mana.length))
@@ -489,12 +489,12 @@ export async function compose(canvas: HTMLCanvasElement, card: Card, back = fals
         ctx.rect(textRect.x, textRect.y, textRect.w, textRect.h);
         ctx.clip();
       }
-      fitLine(ctx, stats, textRect, defaultFrameTextSizes.stats, font, autoTextColors.stats ? cardColor : style.ink ?? textColor, textAlign('stats'),
+      fitLine(ctx, stats, textRect, defaultFrameTextSizes.stats, fontFor('stats'), autoTextColors.stats ? cardColor : style.ink ?? textColor, textAlign('stats'),
         style.size ?? textSize('stats'), pair, style.outline, style.dividerGap, true);
       if (hasPadding) ctx.restore();
     }
   }
-  const result = hidden.has('rules') || drawRules(ctx, card.fields.rules, box(zones.rules), colorForText('rules'), icons, font,
+  const result = hidden.has('rules') || drawRules(ctx, card.fields.rules, box(zones.rules), colorForText('rules'), icons, fontFor('rules'),
     textSize('rules') ?? defaultFrameTextSizes.rules, textAlign('rules'));
   if (!hidden.has('artist')) drawLine('artist', card.fields.artist, box(zones.artist), template ? 19 : 20);
   if ((template || set) && !art && !hidden.has('art')) return { warning: 'addArtHelp' };

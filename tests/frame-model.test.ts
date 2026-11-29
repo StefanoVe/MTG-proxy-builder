@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { blankCard, createCard, createProject, frameSetAssetsSchema, isCardModified, projectSchema, sideFrameSettings } from '../src/shared/model.ts';
 import type { Card, FrameSet } from '../src/shared/model.ts';
 import { colorFrameLayers, frameSetAsset } from '../src/shared/frame-colors.ts';
-import { projectCards, usesProjectFrame } from '../src/shared/templates.ts';
+import { newTemplate, projectCards, templateAppearance, usesProjectFrame } from '../src/shared/templates.ts';
 
 const id = (char: string) => char.repeat(64);
 const catalogCard = (): Card => createCard({ ...blankCard, name: 'Bolt', printingId: 'p1', images: { front: id('f') } });
@@ -64,4 +64,11 @@ test('projects saved before the new optional fields still parse unchanged', () =
   const parsed = projectSchema.parse(JSON.parse(JSON.stringify(legacy)));
   assert.equal(parsed.cards[0].frameOverride, undefined);
   assert.equal(Object.keys(parsed.frameSets![0].assets).length, 6);
+});
+
+test('a text style keeps the font of one element and rejects an empty one', async () => {
+  const { templateAppearanceSchema } = await import('../src/shared/model.ts');
+  const base = templateAppearance(newTemplate('full-art'));
+  assert.equal(templateAppearanceSchema.parse({ ...base, textStyles: { title: { fontFamily: 'Garamond' } } }).textStyles?.title?.fontFamily, 'Garamond');
+  assert.throws(() => templateAppearanceSchema.parse({ ...base, textStyles: { title: { fontFamily: '' } } }));
 });

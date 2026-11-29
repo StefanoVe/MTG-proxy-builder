@@ -47,6 +47,11 @@ try {
   const pickTile = (group, name) => group.getByRole('radio', { name, exact: true }).click();
   // Sections of the frame editor are the tabs of its focus-mode navigation.
   const editorSection = name => page.locator('.editor-section-list').getByRole('tab', { name: new RegExp(`^${name}\\b`) });
+  // The advanced sections sit in a collapsed group until it is opened.
+  const openAdvancedSections = async () => {
+    const toggle = page.locator('.editor-group-title[aria-expanded="false"]');
+    if (await toggle.count()) await toggle.click();
+  };
   // React updates are asynchronous: poll a read until the check passes.
   const until = async (read, check) => {
     for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -406,25 +411,21 @@ try {
     await page.getByRole('button', { name: 'Sostituisci ' + color, exact: true }).waitFor();
   }
   await frameEditor.getByRole('button', { name: 'Salva set', exact: true }).click();
-  // Layout: zone chips pick the element; the text size and the alignment are tiles, exact values under "Personalizzato".
-  await editorSection('Posizioni').click();
-  const editableZone = frameEditor.getByRole('group', { name: 'Elemento da modificare', exact: true });
-  const zoneChip = name => editableZone.getByRole('button', { name, exact: true });
+  // Elements: each card element has its own section; the text size and the alignment are tiles, exact values under "Personalizzato".
   const sizeGroup = frameEditor.getByRole('radiogroup', { name: 'Dimensione massima del testo', exact: true });
   const exactSize = frameEditor.getByRole('spinbutton', { name: 'Valore esatto' });
-  await zoneChip('Illustrazione').click();
+  await editorSection('Illustrazione').click();
   assert.equal(await sizeGroup.count(), 0);
-  await zoneChip('Nome').click();
+  await editorSection('Nome').click();
   await pickTile(frameEditor.getByRole('radiogroup', { name: 'Allineamento orizzontale', exact: true }), 'Destra');
-  if (!await exactSize.isVisible()) await frameEditor.getByRole('button', { name: 'Personalizzato', exact: true }).click();
+  if (!await exactSize.isVisible()) await frameEditor.getByRole('button', { name: 'Personalizzato', exact: true }).first().click();
   await exactSize.fill('8');
   await exactSize.press('Enter');
   await until(() => exactSize.inputValue(), value => value === '8');
-  await zoneChip('Firma').click();
+  await editorSection('Firma').click();
   await sizeGroup.getByRole('radio', { name: 'Normale', exact: true, checked: true }).waitFor();
-  await zoneChip('Statistiche').click();
-  await choose(page.getByLabel('Carta in anteprima'), '');
   await editorSection('Statistiche').click();
+  await choose(page.getByLabel('Carta in anteprima'), '');
   const statsBox = frameEditor.getByRole('radiogroup', { name: 'Stile del riquadro', exact: true });
   const statsDivider = frameEditor.getByRole('radiogroup', { name: 'Separatore forza/costituzione', exact: true });
   const statsTab = name => frameEditor.locator('.stats-navigation').getByRole('tab', { name, exact: true });
@@ -512,6 +513,7 @@ try {
   });
   await choose(styleScope, 'base');
   assert.equal(await previewValues.getAttribute('data-value'), 'card');
+  await openAdvancedSections();
   await editorSection('Colori delle carte').click();
   assert.equal(await page.locator('.editor-focus-controls').evaluate(node => node.scrollWidth <= node.clientWidth), true);
   await frameEditor.screenshot({ path: join(paths, 'custom-frames.png') });
@@ -812,6 +814,7 @@ try {
   await closeDeckSettings();
   await cardText.fill('Pesca una carta. {R}');
   await page.getByRole('button', { name: 'Personalizza cornice', exact: true }).click();
+  await openAdvancedSections();
   await editorSection('Simboli di mana').click();
   // Mana symbols are grid tiles named "Simbolo {X}"; the image is replaced from the dropzone.
   const symbolTile = token => frameEditor.getByRole('button', { name: `Simbolo {${token}}`, exact: true });
@@ -851,24 +854,31 @@ try {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path fill="#ff00ff" d="M0 0H16V16H0Z"/></svg>';
   await symbolFile.setInputFiles({ name: 'mana.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
   // Card colors: the red identity sets the color the text takes when it is colored by the card.
+  await openAdvancedSections();
   await editorSection('Colori delle carte').click();
   await frameEditor.getByLabel('Rosso', { exact: true }).fill('#00ffff');
-  await editorSection('Colori degli elementi').click();
-  const textColors = frameEditor.getByRole('group', { name: 'Testi', exact: true });
-  const colorSource = label => textColors.getByRole('combobox', { name: label, exact: true });
-  const textColorChecks = [['title', 'Titolo'], ['rules', 'Corpo del testo'], ['type', 'Tipo']];
-  for (const [area, label] of textColorChecks) {
-    await choose(colorSource(label), 'card');
+  // Each element holds its own color source; the dividers have theirs in the dividers section.
+  const textElements = [['title', 'Nome'], ['rules', 'Regole'], ['type', 'Tipo']];
+  const colorSource = async name => {
+    await editorSection(name).click();
+    return frameEditor.getByRole('combobox', { name: 'Colore', exact: true });
+  };
+  for (const [area, name] of textElements) {
+    await choose(await colorSource(name), 'card');
     await verifySymbolPixels('.stage .card-preview canvas', [255, 0, 255], [area]);
-    await choose(colorSource(label), 'text');
+    await choose(await colorSource(name), 'text');
   }
-  for (const [, label] of textColorChecks) await choose(colorSource(label), 'card');
+  for (const [, name] of textElements) await choose(await colorSource(name), 'card');
   // A custom divider color shows its swatch; the stats border default then follows it.
-  await choose(colorSource('Divisori'), 'custom');
-  await textColors.getByLabel('Colore personalizzato: Divisori', { exact: true }).waitFor();
-  const statsColors = frameEditor.getByRole('group', { name: 'Statistiche', exact: true });
+  await editorSection('Divisori').click();
+  const dividerColor = frameEditor.getByRole('combobox', { name: 'Divisori', exact: true });
+  await choose(dividerColor, 'custom');
+  await frameEditor.getByLabel('Colore personalizzato: Divisori', { exact: true }).waitFor();
+  await editorSection('Statistiche').click();
+  const statsColors = frameEditor.getByRole('group', { name: 'Colori', exact: true });
   assert.equal(await statsColors.getByRole('combobox', { name: 'Bordo', exact: true }).locator('span').first().textContent(), 'Come i divisori');
-  await choose(colorSource('Divisori'), 'card');
+  await editorSection('Divisori').click();
+  await choose(dividerColor, 'card');
   await verifySymbolPixels('.stage .card-preview canvas', [255, 0, 255], ['title', 'rules', 'type']);
   await page.screenshot({ path: join(paths, 'frame-symbols.png') });
   await page.getByRole('button', { name: 'Torna al mazzo', exact: true }).click();

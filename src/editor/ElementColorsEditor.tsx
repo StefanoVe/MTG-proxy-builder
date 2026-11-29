@@ -50,25 +50,26 @@ function statsRow(key: StatsColor, label: MessageKey, modes: Mode[], fallback: (
   };
 }
 
-const textRows: Row[] = [
-  textRow('title', 'cardColorTitle'), textRow('type', 'cardColorType'),
-  textRow('rules', 'cardColorRules'), textRow('artist', 'cardColorArtist'),
-  {
+const colorRows = {
+  title: textRow('title', 'cardColorTitle'),
+  type: textRow('type', 'cardColorType'),
+  rules: textRow('rules', 'cardColorRules'),
+  artist: textRow('artist', 'cardColorArtist'),
+  dividers: {
     label: 'cardColorDividers', modes: ['card', 'custom'],
     mode: appearance => appearance.accent ? 'custom' : 'card',
     color: appearance => appearance.accent ?? '#fff8ea',
     base: () => '#fff8ea',
     set: (appearance, mode, color) => ({ ...appearance, accent: mode === 'custom' ? color ?? appearance.accent ?? '#fff8ea' : undefined })
-  }
-];
-const statsRows: Row[] = [
-  statsRow('ink', 'cardColorStatsValues', ['text', 'card', 'custom'], appearance => appearance.textColor, 'stats'),
-  statsRow('ruleColor', 'cardColorStatsDivider', ['values', 'card', 'custom'],
+  } satisfies Row,
+  statsValues: statsRow('ink', 'cardColorStatsValues', ['text', 'card', 'custom'], appearance => appearance.textColor, 'stats'),
+  statsDivider: statsRow('ruleColor', 'cardColorStatsDivider', ['values', 'card', 'custom'],
     appearance => appearance.statsAppearance?.ink ?? appearance.textColor, 'statsDivider'),
-  statsRow('borderColor', 'cardColorStatsBox', ['auto', 'card', 'custom'], () => '#302b25', 'statsBox'),
-  statsRow('fill', 'elementColorStatsFill', ['auto', 'custom'], () => '#faf6ed'),
-  statsRow('outline', 'elementColorStatsOutline', ['none', 'custom'], () => '#000000')
-];
+  statsBox: statsRow('borderColor', 'cardColorStatsBox', ['auto', 'card', 'custom'], () => '#302b25', 'statsBox'),
+  statsFill: statsRow('fill', 'elementColorStatsFill', ['auto', 'custom'], () => '#faf6ed'),
+  statsOutline: statsRow('outline', 'elementColorStatsOutline', ['none', 'custom'], () => '#000000')
+};
+export type ElementColorId = keyof typeof colorRows;
 
 const cardSwatch = 'conic-gradient(#f2eccb, #3d7fb8, #3a332f, #c24a37, #3f8a52, #f2eccb)';
 
@@ -76,7 +77,13 @@ function Swatch({ background, none = false }: { background: string; none?: boole
   return <span className={`element-color-swatch${none ? ' is-none' : ''}`} style={none ? undefined : { background }} />;
 }
 
-export function ElementColorsEditor({ appearance, change }: {
+/** The color choices of some elements: each row picks where the color comes from, with a color field for a custom one. */
+export function ElementColors({ ids, legend, label, appearance, change }: {
+  ids: ElementColorId[];
+  /** A group title above the rows. */
+  legend?: MessageKey;
+  /** Replaces each row's own label, for a group of one row inside a panel that already names the element. */
+  label?: MessageKey;
   appearance: TemplateAppearance;
   change: (update: (appearance: TemplateAppearance) => TemplateAppearance) => void;
 }) {
@@ -95,21 +102,18 @@ export function ElementColorsEditor({ appearance, change }: {
     if (row.label === 'cardColorStatsBox' && appearance.accent) return <Swatch background={appearance.accent} />;
     return <Swatch background={row.base?.(appearance) ?? appearance.textColor} />;
   }
-  const group = (legend: MessageKey, rows: Row[]) => <fieldset className="editor-group element-colors">
-    <legend>{t(legend)}</legend>
-    {rows.map(row => {
-      const mode = row.mode(appearance);
-      const label = t(row.label);
-      const options: VisualOption<Mode>[] = row.modes.map(option => ({ value: option, label: rowLabel(row, option), visual: swatch(row, option) }));
-      return <div className="element-color-row" key={row.label}>
-        <VisualChoice label={label} value={mode} options={options} onChange={next => change(current => row.set(current, next))} />
-        {mode === 'custom' && row.color && <input type="color" aria-label={t('elementColorPick', { name: label })} value={row.color(appearance)}
-          onChange={event => { const color = event.target.value; change(current => row.set(current, 'custom', color)); }} />}
-      </div>;
-    })}
-  </fieldset>;
-  return <>
-    {group('cardColorGroupText', textRows)}
-    {group('cardColorGroupStats', statsRows)}
-  </>;
+  const rows = ids.map(id => {
+    const row: Row = colorRows[id];
+    const mode = row.mode(appearance);
+    const name = t(label ?? row.label);
+    const options: VisualOption<Mode>[] = row.modes.map(option => ({ value: option, label: rowLabel(row, option), visual: swatch(row, option) }));
+    return <div className="element-color-row" key={id}>
+      <VisualChoice label={name} value={mode} options={options} onChange={next => change(current => row.set(current, next))} />
+      {mode === 'custom' && row.color && <input type="color" aria-label={t('elementColorPick', { name })} value={row.color(appearance)}
+        onChange={event => { const color = event.target.value; change(current => row.set(current, 'custom', color)); }} />}
+    </div>;
+  });
+  return legend
+    ? <fieldset className="editor-group element-colors"><legend>{t(legend)}</legend>{rows}</fieldset>
+    : <div className="editor-stack element-colors">{rows}</div>;
 }

@@ -142,6 +142,25 @@
 .editor-section-list [role="tab"][aria-selected="true"] { color: var(--accent); background: var(--worktop); }
 .editor-section-list [role="tab"][aria-selected="true"]::before { background: var(--accent); }
 .editor-section-list [role="tab"] > svg { color: currentColor; }
+.editor-section-group { display: grid; gap: 2px; min-width: 0; }
+.editor-group-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  margin: 8px 0 0;
+  padding: 0 10px 0 14px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: .06em;
+  text-align: left;
+  text-transform: uppercase;
+}
 .editor-tab-label { min-width: 0; overflow-wrap: anywhere; }
 .editor-tab-count {
   min-width: 20px;
@@ -272,3 +291,9 @@
   .editor-nav-body, .editor-nav-foot { padding-inline: 12px; }
   .editor-controls-head, .editor-controls-body { padding-inline: 12px; }
 }
+
+.editor-zone-mini { flex: none; color: currentColor; }
+
+.editor-tab-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+.editor-link { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.editor-restore-section { justify-self: start; margin-top: 4px; }

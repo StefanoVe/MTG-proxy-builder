@@ -76,7 +76,9 @@ const frameTextAlignSchema = z.enum(['left', 'center', 'right']);
 export type FrameTextAlign = z.infer<typeof frameTextAlignSchema>;
 const frameTextStyleSchema = z.object({
   align: frameTextAlignSchema.optional(),
-  size: z.number().int().min(8).max(96).optional()
+  size: z.number().int().min(8).max(96).optional(),
+  /** A font for this element alone; without it the element uses the font of the frame. */
+  fontFamily: fontFamilySchema.optional()
 });
 export type FrameTextStyle = z.infer<typeof frameTextStyleSchema>;
 const symbolStyleSchema = z.object({ asset: assetId.optional(), textColor: hexColor.optional() });
@@ -217,9 +219,9 @@ export type ProxyAPI = {
   openReleases(): Promise<void>;
   installUpdate(): Promise<boolean>;
   onUpdateProgress(listener: (fraction: number) => void): () => void;
+  onProjectsChanged(listener: (ids: string[]) => void): () => void;
   fonts(): Promise<string[]>;
   projects(): Promise<Array<Pick<Project, 'id' | 'name'>>>;
-  onProjectsChanged(listener: (ids: string[]) => void): () => void;
   open(id: string): Promise<Project>;
   save(project: Project): Promise<void>;
   deleteProject(id: string): Promise<void>;

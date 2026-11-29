@@ -76,7 +76,7 @@ function detectStatsKind(fields: Card['fields']): StatsValueKind {
   return 'pair';
 }
 
-function fontStack(name: string) {
+export function fontStack(name: string) {
   if (name === 'serif') name = 'Georgia';
   if (name === 'sans') name = 'Arial';
   if (name === 'system') name = 'system-ui';
