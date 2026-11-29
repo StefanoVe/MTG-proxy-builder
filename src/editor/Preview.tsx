@@ -9,6 +9,8 @@ import { compose } from './compose.js';
 import { drawCardImage, imageGeometry, sheetImage } from './card-images.js';
 import type { PrintSettings } from '../shared/model.js';
 import { Icon } from './Icon.js';
+import { snapMove, snapResize } from './snap.js';
+import type { SnapLines } from './snap.js';
 import './preview.css';
 
 export type SelectableZone = keyof Zones;
@@ -151,7 +153,7 @@ export function HoldCompareButton({ onHold }: { onHold: (on: boolean) => void })
     onBlur={() => hold(false)}><Icon name="compare" /></button>;
 }
 
-export function Preview({ card, back = false, showThirds = false, onCrop, zone, guide, onZone, hideWarning, hideArtworkWarning, bleedSettings, sheet = false, onSelectElement, selectedElement, compareCard, comparing = false, handles, onHandle }: {
+export function Preview({ card, back = false, showThirds = false, onCrop, zone, guide, onZone, hideWarning, hideArtworkWarning, bleedSettings, sheet = false, onSelectElement, selectedElement, compareCard, comparing = false, handles, onHandle, snapRects }: {
   card: Card;
   bleedSettings?: PrintSettings;
   sheet?: boolean;
@@ -174,12 +176,15 @@ export function Preview({ card, back = false, showThirds = false, onCrop, zone, 
   handles?: PreviewHandle[];
   /** Called with the handle id and its new `y` (percent of the card height, step 0.5). */
   onHandle?: (id: string, y: number) => void;
+  /** Extra rects (decorations) the dragged guide snaps to, besides the card axes and the zones. */
+  snapRects?: Rect[];
 }) {
   const { t, locale } = useI18n();
   const ref = useRef<HTMLCanvasElement>(null);
   const [warning, setWarning] = useState<Error>();
   const [hover, setHover] = useState<SelectableZone>();
   const drag = useRef<{ x: number; y: number; crop: Card['crop']; rect?: Rect; corner?: Corner } | null>(null);
+  const [snapLines, setSnapLines] = useState<SnapLines>();
   const press = useRef<{ x: number; y: number } | null>(null);
 
   // While comparing, the displayed card is read-only: no guide, drag, selection or hover.
@@ -232,7 +237,9 @@ export function Preview({ card, back = false, showThirds = false, onCrop, zone, 
     if (event.button !== 0) return;
     if (selectable) {
       const { px, py } = percentOf(event);
-      const onGuide = !!(event.target as HTMLElement).closest('.zone-guide') || !!rect && containsPoint(rect, px, py);
+      // A full-card artwork guide must not swallow clicks meant for the elements above it.
+      const hit = guide ? undefined : zoneAt(event);
+      const onGuide = !!cornerOf(event.target as HTMLElement) || !!rect && containsPoint(rect, px, py) && (!hit || hit === zone);
       press.current = onGuide ? null : { x: event.clientX, y: event.clientY };
     }
     if (!canDrag) return;
@@ -250,15 +257,33 @@ export function Preview({ card, back = false, showThirds = false, onCrop, zone, 
     const dx = (event.clientX - target.x) / bounds.width;
     const dy = (event.clientY - target.y) / bounds.height;
     if (target.rect && onZone) {
-      onZone(target.corner
-        ? resizeRect(target.rect, target.corner, dx * 100, dy * 100)
-        : moveRect(target.rect, dx * 100, dy * 100));
+      const free = !(event.ctrlKey || event.metaKey);
+      const others = snapTargets();
+      if (target.corner) {
+        const resized = resizeRect(target.rect, target.corner, dx * 100, dy * 100);
+        const snapped = free ? snapResize(resized, target.corner, others) : undefined;
+        const valid = snapped && snapped.rect.w >= 1 && snapped.rect.h >= 1;
+        setSnapLines(valid ? snapped.lines : undefined);
+        onZone(valid ? snapped.rect : resized);
+      } else {
+        const moved = moveRect(target.rect, dx * 100, dy * 100);
+        const snapped = free ? snapMove(moved, others) : undefined;
+        setSnapLines(snapped?.lines);
+        onZone(snapped ? moveRect(snapped.rect, 0, 0) : moved);
+      }
     } else {
       const clamp = (n: number) => Math.min(1, Math.max(-1, n));
       onCrop?.({ ...target.crop, x: clamp(target.crop.x + dx * 3), y: clamp(target.crop.y + dy * 3) });
     }
   }
+  /** Rects the dragged guide snaps to: every other visible zone plus the extra rects. */
+  function snapTargets(): Rect[] {
+    const dragged = guide ? undefined : zone;
+    const fromZones = zones ? selectableZones.filter(name => name !== dragged && !card.hiddenZones?.includes(name)).map(name => zones[name]) : [];
+    return [...fromZones, ...snapRects ?? []];
+  }
   function end(event: PointerEvent<HTMLDivElement>) {
+    setSnapLines(undefined);
     const origin = press.current;
     press.current = null;
     if (!origin || !selectable || !onSelectElement) return;
@@ -280,7 +305,7 @@ export function Preview({ card, back = false, showThirds = false, onCrop, zone, 
   return <div className="preview-wrap">
     <div className={`card-preview ${canDrag ? 'is-draggable' : ''} ${selectable && hover ? 'has-zone-hover' : ''}`} style={!sheet && sideOrientation(card, back) === 'landscape' ? { aspectRatio: '88 / 63' } : undefined}
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={() => { press.current = null; }}
-      onPointerLeave={() => setHover(undefined)} onLostPointerCapture={() => { drag.current = null; }}>
+      onPointerLeave={() => setHover(undefined)} onLostPointerCapture={() => { drag.current = null; setSnapLines(undefined); }}>
       <canvas ref={ref} role="img" aria-label={back ? t('cardBack') : t('cardPreview', { name: shown.fields.name })} />
       {showThirds && <div className="thirds-grid" aria-hidden="true">
         <i className="thirds-grid-line thirds-grid-line-v" />
@@ -294,6 +319,8 @@ export function Preview({ card, back = false, showThirds = false, onCrop, zone, 
         aria-label={onZone ? t('previewZoneKeys') : undefined} onKeyDown={onZone ? onGuideKey : undefined} style={rectStyle(rect)}>
         {corners.map(corner => <span key={corner} className={`zone-resize zone-resize-${corner}`} aria-hidden="true" />)}
       </div>}
+      {live && snapLines?.x.map(x => <i key={`x${x}`} className="snap-line snap-line-v" aria-hidden="true" style={{ left: `${x}%` }} />)}
+      {live && snapLines?.y.map(y => <i key={`y${y}`} className="snap-line snap-line-h" aria-hidden="true" style={{ top: `${y}%` }} />)}
       {live && handles?.map(handle => <CardHandle key={handle.id} handle={handle} onHandle={onHandle} />)}
     </div>
     {warning && !(hideArtworkWarning && warning instanceof LocalizedError && warning.key === 'addArtHelp')

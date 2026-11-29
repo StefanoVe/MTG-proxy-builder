@@ -5,6 +5,7 @@ export const appMessages = {
   redoDone: ["Modifica ripetuta", "Change redone"],
   undoAction: ["Annulla", "Undo"],
   convertedToTemplate: ["La carta ora usa lo stile {template}, così il testo si può modificare.", "The card now uses the {template} style so its text can be edited."],
+  previewCardUnusable: ["Questa carta rispecchia un'altra cornice o ha posizioni personalizzate, quindi non può essere usata come anteprima. Ho scelto la prima carta disponibile.", "This card mirrors another frame or has custom element positions, so it cannot be used as the preview. The first available card was selected."],
   resetCardTitle: ["Ripristinare «{name}» com’era?", "Restore «{name}» to the original?"],
   resetCardBackTitle: ["Ripristinare il retro di «{name}»?", "Restore the back of «{name}»?"],
   resetCardBody: ["Testi, illustrazione, cornice e ritocchi tornano a quelli dell’edizione. Potrai annullare.", "Text, artwork, frame and adjustments go back to the printing. You can undo this."],

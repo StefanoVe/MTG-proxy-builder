@@ -211,6 +211,7 @@ export function App() {
     ? customFrameAppearance((editedCustom.kind === 'color-set' ? editedCustom.set : editedCustom).zones,
       (editedCustom.kind === 'color-set' ? editedCustom.set : editedCustom).textColor, (editedCustom.kind === 'color-set' ? editedCustom.set : editedCustom).fontFamily)
     : editorTab === 'custom' ? customFrameAppearance(defaultZones) : templateAppearance({ kind: 'template', template: editorTab }));
+  const usableSample = (item: Card) => !item.frameMirror && !Object.values(item.zoneOverrides ?? {}).some(value => value !== undefined);
   const editorSamples = project ? projectCards(project).flatMap(item => {
     const side = cardSide(item, false);
     return side.source.editable ? [side] : [];
@@ -680,7 +681,11 @@ export function App() {
     selectEditorTab(next);
     setError('');
     setEditorOpen(true);
-    setEditorSampleId('active');
+    const first = editorSamples.find(usableSample);
+    const activeSample = editorSamples.find(item => item.id === card?.id);
+    const unusable = !!activeSample && !usableSample(activeSample);
+    setEditorSampleId(unusable ? first?.id ?? '' : 'active');
+    setNotice(unusable ? { key: 'previewCardUnusable' } : undefined);
     setWorkspacePane('properties');
   }
 
@@ -917,7 +922,7 @@ export function App() {
         previewControls={<div className="editor-preview-controls">
             <label>{t('editorPreviewSample')}<Select value={editorBase?.id ?? ''} onChange={event => setEditorSampleId(event.target.value)}>
               <option value="">{t('sampleCard')}</option>
-              {editorSamples.map(item => <option key={item.id} value={item.id}>{item.fields.name || t('untitledCard')}{item.source.set && ' · ' + item.source.set.toUpperCase()}</option>)}
+              {editorSamples.map(item => <option key={item.id} value={item.id} disabled={!usableSample(item)}>{item.fields.name || t('untitledCard')}{item.source.set && ' · ' + item.source.set.toUpperCase()}</option>)}
             </Select></label>
             {!editorBase && <label>{t('sampleColor')}<Select value={editorSampleColor} onChange={event => setEditorSampleColor(event.target.value as FrameColor)}>
               {frameColors.map(color => <option key={color} value={color}>{t(frameColorNames[color])}</option>)}
@@ -1050,6 +1055,7 @@ export function App() {
           <div className="stage-sheet"><div className="stage-preview-actions"><PreviewGuidesButton visible={showPreviewGuides} toggle={togglePreviewGuides} />{editorCompareCard && <HoldCompareButton onHold={setEditorComparing} />}</div><div className="stage-current">
             <Preview card={editorStageCard} handles={shadingHandles} onHandle={moveShadingHandle} showThirds={showPreviewGuides} hideWarning={!editorBase}
               zone={editorGuide?.kind === 'zone' ? editorGuide.zone : undefined} guide={editorDecoration?.rect}
+              snapRects={editedAppearance?.decorations?.filter(item => item.id !== editorDecoration?.id).map(item => item.rect)}
               onZone={editorGuide ? editEditorGuide : undefined}
               onSelectElement={zone => setRequestedZone(previous => ({ zone, nonce: (previous?.nonce ?? 0) + 1 }))}
               selectedElement={editorGuide?.kind === 'zone' ? editorGuide.zone : undefined}
