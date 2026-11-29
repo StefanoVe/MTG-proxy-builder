@@ -184,7 +184,6 @@ export type InspectorProps = {
   selectZone: (zone: FrameElement | undefined) => void;
   tab: InspectorTab;
   onTabChange: (tab: InspectorTab) => void;
-  chooseEditionFrame?: () => void;
   savePreset: (name: string) => void;
   frameSets: FrameSet[];
   editCustomFrame: () => void;
@@ -196,7 +195,7 @@ export type InspectorProps = {
 };
 
 export function Inspector({ card, renderedCard, sharedFrame, projectFrame, project, update, resetCard, choosePrinting, zone, selectZone, tab, onTabChange,
-  chooseEditionFrame, savePreset, editCustomFrame, copyFrame, pasteFrame, mirror, printingEditFrame }: InspectorProps) {
+  savePreset, editCustomFrame, copyFrame, pasteFrame, mirror, printingEditFrame }: InspectorProps) {
   const { t } = useI18n();
   const baseId = useId();
   const [presetName, setPresetName] = useState('');
@@ -262,6 +261,13 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
   function setField(field: keyof Card['fields'], value: string) {
     if (value === visibleFields[field]) return;
     const fields = { ...visibleFields, [field]: value };
+    if (field === 'name') {
+      // The credit follows the original card name until the user edits it by hand.
+      const base = printingFields(card.source);
+      if (base.name && (visibleFields.artist === base.artist || visibleFields.artist === base.name)) {
+        fields.artist = value === base.name ? base.artist : base.name;
+      }
+    }
     if (!mirrored && card.frame.kind === 'printing') {
       update({ fields, frame: printingEditFrame });
       if (original) selectZone(undefined);
@@ -368,7 +374,6 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
         {card.source.printingId && <section className="source">
           <span><strong>{card.source.setName}</strong><small>{card.source.set.toUpperCase()} · {card.source.number}</small></span>
           <ToolButton icon="edition" label={t('printings')} onClick={choosePrinting} />
-          {chooseEditionFrame && <ToolButton icon="frames" label={t('editionFrames')} onClick={chooseEditionFrame} />}
         </section>}
         {original && !mirrored && <p className="muted">{t('printingEditHelp', { template: printingTemplateName })}</p>}
         <label><FieldLabel icon="card">{t('name')}</FieldLabel><input value={visibleFields.name} maxLength={300} onChange={event => setField('name', event.target.value)} /></label>

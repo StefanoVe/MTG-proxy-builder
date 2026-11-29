@@ -22,6 +22,18 @@ export const archiveOptions = z.object({
   copies: z.boolean().default(false)
 });
 
-export type ExportRequest =
+export const previewOptions = z.object({
+  cardId: z.uuid(),
+  back: z.boolean().default(false),
+  dpi: z.number().int().min(72).max(300).default(150),
+  bleed: z.enum(['none', 'mpc', 'custom']).default('none'),
+  customMm: z.number().min(0).max(10).default(3),
+  fill: z.enum(['mirror', 'solid', 'ambient']).default('mirror'),
+  color: z.string().regex(/^#[a-f0-9]{6}$/i).default('#000000')
+});
+
+/** `cardIds` limits an export to some cards while their shared-frame mirrors still resolve. */
+export type ExportRequest = { cardIds?: string[] } & (
   | { format: 'pdf'; options: z.infer<typeof pdfOptions> }
-  | { format: 'zip'; options: z.infer<typeof archiveOptions> };
+  | { format: 'zip'; options: z.infer<typeof archiveOptions> }
+  | { format: 'preview'; options: z.infer<typeof previewOptions> });

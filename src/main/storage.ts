@@ -99,3 +99,26 @@ export async function imageResponse(request: Request) {
     return new Response(null, { status: 404 });
   }
 }
+
+export async function deleteProject(id: string) {
+  const path = join(projectDir(), `${id}.json`);
+  await stat(path);
+  await rm(path);
+}
+
+export async function missingAssets(ids: string[]) {
+  const found = await Promise.all(ids.map(id => stat(join(imageDir(), id)).then(() => true, () => false)));
+  return ids.filter((_, index) => !found[index]);
+}
+
+export async function readAsset(id: string) {
+  const bytes = await readFile(join(imageDir(), assetId.parse(id))).catch(() => { throw new Error('Asset not found.'); });
+  const type = isWebP(bytes) ? 'image/webp' : bytes.subarray(0, 8).equals(pngSignature) ? 'image/png' : 'image/jpeg';
+  return { bytes, type };
+}
+
+export async function assetInfo(id: string) {
+  const { bytes, type } = await readAsset(id);
+  const size = type === 'image/webp' ? webpSize(bytes) : nativeImage.createFromBuffer(bytes).getSize();
+  return { id, mimeType: type, bytes: bytes.length, width: size?.width, height: size?.height };
+}

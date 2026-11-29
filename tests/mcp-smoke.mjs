@@ -44,8 +44,11 @@ try {
   console.log('Connected to the MCP server.');
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map(tool => tool.name).sort(), [
-    'export_cards', 'export_pdf', 'get_printing', 'get_project', 'import_decklist', 'import_image',
-    'list_printings', 'list_projects', 'parse_decklist', 'save_project_copy', 'search_cards'
+    'add_card', 'add_cards', 'add_custom_card', 'apply_artwork_folder', 'change_printing', 'copy_card_style', 'create_project', 'delete_frame_set',
+    'delete_preset', 'delete_project', 'describe_model', 'duplicate_project', 'export_cards', 'export_pdf', 'get_asset', 'get_card', 'get_printing',
+    'get_project', 'get_schema', 'import_decklist', 'import_image', 'import_image_data', 'list_assets', 'list_cards', 'list_fonts', 'list_printings',
+    'list_projects', 'list_symbols', 'move_card', 'parse_decklist', 'remove_cards', 'render_card', 'replace_project', 'reset_card', 'save_frame_set',
+    'save_preset', 'save_project_copy', 'search_cards', 'update_cards', 'update_project'
   ]);
   assert.deepEqual(await ok('list_projects'), { projects: [] });
   const parsed = await ok('parse_decklist', { decklist: '2 Lightning Bolt (2X2) 117\n0 Mountain' });
@@ -77,6 +80,43 @@ try {
   assert.deepEqual(await ok('list_projects'), { projects: [{ id: projectId, name: project.name }] });
   assert.deepEqual((await ok('get_project', { projectId })).project, { ...project, id: projectId });
   assert.equal(JSON.parse(await readFile(join(profile, 'projects', `${projectId}.json`), 'utf8')).name, project.name);
+
+  const model = await ok('describe_model');
+  assert.ok(model.editing.cardKeys.front.includes('frame'));
+  assert.ok((await ok('get_schema', { target: 'card' })).schema);
+  assert.ok((await ok('list_symbols')).symbols.includes('T'));
+  assert.ok(Array.isArray((await ok('list_fonts')).fonts));
+
+  const empty = await ok('create_project', { name: 'Edited' });
+  const edited = empty.projectId;
+  const added = await ok('add_custom_card', { projectId: edited, fields: { name: 'Made by MCP', power: '1' }, count: 2, art: asset.id });
+  const [created] = (await ok('list_cards', { projectId: edited })).cards;
+  assert.equal(created.name, 'Made by MCP');
+  await ok('update_cards', { projectId: edited, cardIds: [created.id], patch: { fields: { rules: 'Flying' }, frame: { kind: 'template', template: 'full-art' } } });
+  assert.equal((await ok('get_card', { projectId: edited, cardId: created.id })).card.fields.rules, 'Flying');
+  assert.ok((await call('update_cards', { projectId: edited, cardIds: [created.id], patch: { art: 'f'.repeat(64) } })).isError);
+  assert.ok((await call('update_cards', { projectId: edited, cardIds: [created.id], patch: { count: 0 } })).isError);
+  await ok('update_project', { projectId: edited, patch: { name: 'Renamed', frame: { kind: 'template', template: 'extended-art' } } });
+  const { presetId } = await ok('save_preset', { projectId: edited, preset: { name: 'Preset', asset: asset.id, zones: model.editing.zones.default, textColor: '#000000' } });
+  await ok('delete_preset', { projectId: edited, presetId });
+  assert.equal(added.cardRows, 1);
+  const shot = await call('render_card', { projectId: edited, cardId: created.id, dpi: 72 });
+  assert.ok(!shot.isError, JSON.stringify(shot.content));
+  const image = shot.content.find(part => part.type === 'image');
+  assert.equal(image.mimeType, 'image/png');
+  assert.deepEqual(Array.from(Buffer.from(image.data, 'base64').subarray(1, 4)), [80, 78, 71]);
+  const seen = await call('get_asset', { assetId: asset.id });
+  assert.equal(seen.content[0].type, 'image');
+  await ok('move_card', { projectId: edited, cardId: created.id, toIndex: 0 });
+  const copy = await ok('duplicate_project', { projectId: edited });
+  await ok('remove_cards', { projectId: copy.projectId, cardIds: [created.id] });
+  assert.equal((await ok('list_cards', { projectId: copy.projectId })).total, 0);
+  await ok('delete_project', { projectId: copy.projectId });
+  assert.ok((await call('get_project', { projectId: copy.projectId })).isError);
+  const subset = join(root, 'subset.zip');
+  await ok('export_cards', { projectId: edited, path: subset, cardIds: [created.id] });
+  assert.deepEqual(Object.keys(unzipSync(await readFile(subset))), ['fronte/0001-Made by MCP.png']);
+  await ok('delete_project', { projectId: edited });
 
   const pdf = join(root, 'cards.pdf');
   const zip = join(root, 'cards.zip');

@@ -16,6 +16,7 @@ const bridge: ProxyAPI = {
   fonts: () => ipcRenderer.invoke('fonts:list'),
   projects: () => ipcRenderer.invoke('projects:list'),
   open: id => ipcRenderer.invoke('projects:open', id),
+  deleteProject: id => ipcRenderer.invoke('projects:delete', id),
   save: project => ipcRenderer.invoke('projects:save', project),
   search: name => ipcRenderer.invoke('catalog:search', name),
   printings: id => ipcRenderer.invoke('catalog:printings', id),

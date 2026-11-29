@@ -33,7 +33,7 @@ import { ProjectFrameSelect } from './ProjectFrameSelect.js';
 import { detectedArtZone, pngArtZone } from './compose.js';
 
 type ExportMode = 'sheet' | 'cards';
-type Panel = 'deck' | 'deck-settings' | 'batch' | 'print' | ExportMode | 'printings' | 'frames' | 'switch-project';
+type Panel = 'deck' | 'deck-settings' | 'batch' | 'print' | ExportMode | 'frames' | 'switch-project';
 type WorkspacePane = 'deck' | 'preview' | 'properties';
 type FrameSettings = Pick<Card, 'zoneOverrides' | 'hiddenZones' | 'dividerOverrides' | 'statsOverrides' | 'textAlignOverrides' | 'textStyleOverrides'>;
 const workspacePanes: WorkspacePane[] = ['deck', 'preview', 'properties'];
@@ -68,7 +68,7 @@ function Dialog({ title, children, close, busy, wide, back }: {
   </dialog>;
 }
 
-const titles: Record<Panel, MessageKey> = { deck: 'importList', batch: 'batchEdit', print: 'exportProject', sheet: 'exportPdf', cards: 'exportCardImages', printings: 'chooseEdition', frames: 'editionFrames', 'deck-settings': 'deckSettings', 'switch-project': 'unsavedChanges' };
+const titles: Record<Panel, MessageKey> = { deck: 'importList', batch: 'batchEdit', print: 'exportProject', sheet: 'exportPdf', cards: 'exportCardImages', frames: 'chooseEdition', 'deck-settings': 'deckSettings', 'switch-project': 'unsavedChanges' };
 
 function DeckQuantity({ card, change }: { card: Card; change: (count: number) => void }) {
   const { t } = useI18n();
@@ -156,6 +156,7 @@ export function App() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState<{ key: MessageKey; count?: number; template?: string; undo?: boolean }>();
   const [confirmResetCard, setConfirmResetCard] = useState(false);
+  const [confirmDeleteProject, setConfirmDeleteProject] = useState(false);
   const [busy, setBusy] = useState(false);
   const [draggingImage, setDraggingImage] = useState(false);
   const [query, setQuery] = useState('');
@@ -344,6 +345,22 @@ export function App() {
     } else {
       void action(async () => { showProject(await window.proxy.open(id)); });
     }
+  }
+
+  function removeProject() {
+    const id = project?.id;
+    setConfirmDeleteProject(false);
+    if (!id) return;
+    void action(async () => {
+      await window.proxy.deleteProject(id);
+      const rest = (await window.proxy.projects()).filter(item => item.id !== id);
+      setProjects(rest);
+      setPanel(undefined);
+      const next = rest[0] ? await window.proxy.open(rest[0].id) : createProject(t('untitledDeck'));
+      showProject(next);
+      if (!rest[0]) void persist(next);
+      setNotice({ key: 'projectDeleted' });
+    });
   }
 
   async function retryProjectSwitch() {
@@ -560,10 +577,10 @@ export function App() {
   }
 
   const [editions, setEditions] = useState<Printing[]>([]);
-  function choosePrinting(view: 'printings' | 'frames') {
+  function choosePrinting() {
     if (!card) return;
     setEditions([]);
-    setPanel(view);
+    setPanel('frames');
     void action(async () => { setEditions(await window.proxy.printings(card.source.printingId)); });
   }
 
@@ -1125,7 +1142,6 @@ export function App() {
       </main>
       {focusMode ? null : card && selectedCard && selectedRendered ? <Inspector key={inspectorKey} project={project} projectFrame={sharedFrame}
         tab={inspector.tab} onTabChange={tab => setInspector({ key: inspectorKey, tab })}
-        chooseEditionFrame={card.source.printingId ? () => choosePrinting('frames') : undefined}
         card={selectedCard} renderedCard={selectedRendered} back={back} sharedFrame={usesSharedFrame} presets={project.presets} frameSets={project.frameSets ?? []}
         editCustomFrame={manageFrameSets}
         mirror={card.source.editable ? {
@@ -1152,7 +1168,7 @@ export function App() {
           updateSide(card.id, patch, true);
           if (converts) setNotice({ key: 'convertedToTemplate', template: t(templateNames[printingEditFrame.template]), undo: true });
         }}
-        selectAssets={selectAssets} choosePrinting={() => choosePrinting('printings')} zone={mirror ? undefined : zone} selectZone={setZone}
+        selectAssets={selectAssets} choosePrinting={choosePrinting} zone={mirror ? undefined : zone} selectZone={setZone}
         fullArtBase={fullArtBase} printingEditFrame={printingEditFrame}
         savePreset={name => {
           if (selectedCard.frame.kind !== 'custom') return;
@@ -1167,6 +1183,10 @@ export function App() {
     {confirmResetCard && card && <ConfirmDialog title={t(back ? 'resetCardBackTitle' : 'resetCardTitle', { name: card.fields.name || t('untitledCard') })}
       confirmLabel={t('confirmReset')} cancelLabel={t('confirmCancel')} onCancel={() => setConfirmResetCard(false)} onConfirm={resetActiveCard}>
       <p>{t('resetCardBody')}</p>
+    </ConfirmDialog>}
+    {confirmDeleteProject && <ConfirmDialog title={t('deleteProjectTitle', { name: project.name })}
+      confirmLabel={t('deleteProject')} cancelLabel={t('confirmCancel')} onCancel={() => setConfirmDeleteProject(false)} onConfirm={removeProject}>
+      <p>{t('deleteProjectBody')}</p>
     </ConfirmDialog>}
     <footer className="status" aria-live="polite">
       <span className="save-status">{saveError ? <><span className="error">{t('projectSaveFailed', { project: project.name })}</span> <button onClick={() => void persist(project)}>{t('retrySave')}</button></> : saving ? t('saving') : t('localProject')}</span>
@@ -1209,7 +1229,7 @@ export function App() {
           </Select></label>
           <p className="muted">{t('printingEditTemplateHelp')}</p>
           </details>
-        <div className="dialog-actions"><button className="primary" onClick={() => setPanel(undefined)}>{t('deckSettingsDone')}</button></div>
+        <div className="dialog-actions"><button className="danger" disabled={busy} onClick={() => setConfirmDeleteProject(true)}>{t('deleteProject')}</button><button className="primary" onClick={() => setPanel(undefined)}>{t('deckSettingsDone')}</button></div>
       </div>}
       {panel === 'deck' && <>
         <div className="dialog-tools">
@@ -1246,12 +1266,6 @@ export function App() {
       }} onExport={() => finishExport('pdfSaved')} />}
       {panel === 'frames' && <FrameGallery editions={editions} active={card?.frame.kind === 'printing' ? card.source.printingId : undefined}
         pending={busy} hasArt={!!(card?.art ?? card?.source.images.art)} select={(printing, keepArt) => replacePrinting(printing, true, keepArt)} />}
-      {panel === 'printings' && <div className="edition-list">
-        {busy && <p role="status">{t('loadingPrintings')}</p>}
-        {editions.map(printing => <button key={printing.id} disabled={busy || printing.id === card?.source.printingId} onClick={() => replacePrinting(printing)}>
-          <strong>{printing.setName}</strong><small>{printing.set.toUpperCase()} · {printing.number} · {printing.lang.toUpperCase()}</small>
-        </button>)}
-      </div>}
     </Dialog>}
   </div>;
 }

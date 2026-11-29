@@ -221,6 +221,7 @@ export type ProxyAPI = {
   projects(): Promise<Array<Pick<Project, 'id' | 'name'>>>;
   open(id: string): Promise<Project>;
   save(project: Project): Promise<void>;
+  deleteProject(id: string): Promise<void>;
   search(name: string): Promise<{ exact?: Printing; choices: Printing[] }>;
   printings(id: string): Promise<Printing[]>;
   card(id: string, includeImages?: boolean): Promise<CardData>;

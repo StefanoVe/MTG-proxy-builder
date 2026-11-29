@@ -6,45 +6,55 @@ Crea e stampa proxy di Magic: The Gathering su macOS e Windows. Importa una deck
 
 ![Editor con Lightning Bolt selezionato, mazzo a sinistra e proprietà della carta a destra](docs/screenshots/editor.jpg)
 
-## Download
+## Download e installazione
 
-| Sistema | Installer |
+Scarica l’installer adatto al tuo computer dalla [pagina delle release](https://github.com/StefanoVe/mtg-proxy-builder/releases/latest).
+
+| Sistema | File da scaricare |
 | --- | --- |
 | macOS con Apple Silicon (serie M) | `-arm64.dmg` |
 | macOS con processore Intel | `-x64.dmg` |
 | Windows a 64 bit | `-x64.exe` |
 
-Gli installer delle release automatiche sono distribuiti senza firma di distribuzione o notarizzazione.
+Gli installer non sono firmati né notarizzati, quindi al primo avvio il sistema può mostrare un avviso.
 
-L’app si aggiorna da sola: cliccando l’avviso di nuova versione scarica l’installer, si chiude e un processo separato la sostituisce e la riapre. Su macOS copia l’app dal DMG e il download fatto dall’app non riceve l’attributo di quarantena, quindi Gatekeeper non ripete l’avviso. Su Windows esegue l’installer NSIS in modalità silenziosa. Se la cartella dell’app non è scrivibile, si apre la pagina delle release.
+- **macOS:** apri il DMG e trascina l’app in Applicazioni. Se macOS blocca l’apertura, clicca con il tasto destro sull’app, scegli **Apri** e conferma.
+- **Windows:** avvia l’installer. Se compare SmartScreen, scegli **Ulteriori informazioni** e poi **Esegui comunque**.
 
-## Dalla decklist alla stampa
+### Aggiornamenti
 
-Scegli **Italiano** o **English** nella barra superiore. Al primo avvio l’app usa la lingua di sistema se supportata, altrimenti l’inglese. La scelta viene ricordata ai successivi avvii.
+Quando esce una nuova versione, l’app mostra un avviso con l’avanzamento del download. Cliccalo per aggiornare: l’app si chiude, si sostituisce con la nuova versione e si riapre da sola.
 
-1. **Importa il mazzo.** Cerca una carta su Scryfall oppure incolla una lista. Puoi indicare quantità, set e numero di collezione, per esempio `2 Lightning Bolt (2X2) 117`. I progetti e le immagini già acquisite sono salvati in locale.
-2. **Personalizza le carte.** Seleziona un’edizione, modifica il testo o trascina un PNG, JPEG o WebP sull’anteprima. Regola ritaglio e zoom dalla scheda **Illustrazione**. Il primo cambio di testo o allineamento di una scansione originale applica la **Cornice alla prima modifica** del progetto, che parte da Full art.
-3. **Scegli la cornice.** Sfoglia le edizioni o usa Full art e Illustrazione estesa. Da **Editor cornici** puoi spostare e ridimensionare le zone, regolare ombre e sfocature progressive, importare decorazioni e salvare la configurazione nel progetto.
-4. **Applica modifiche in blocco.** Abbina le immagini ai nomi delle carte, per esempio `Lightning Bolt.jpg`, e scegli come gestire duplicati e modifiche esistenti. Puoi applicare preset o set di cornici a tutta la selezione.
-5. **Esporta.** Scegli **Foglio di stampa** per un PDF A4 o Letter, oppure **Carte singole** per salvare PNG o JPG in uno ZIP con risoluzione, abbondanza (bleed), retro e copie configurabili.
+## Come funziona
 
-![Pannello Stampa con le opzioni Foglio di stampa e Carte singole](docs/screenshots/esportazione.jpg)
+La lingua (**Italiano** o **English**) si sceglie dalla barra superiore. Al primo avvio l’app usa quella del sistema, se disponibile. I progetti e le immagini scaricate restano sul tuo computer.
 
-Per carte da **63 × 88 mm**, stampa il PDF al **100%**. Per le carte a due facce, scegli il ribaltamento sul lato lungo. I layout speciali mantengono la grafica dell’edizione selezionata. Ogni esportazione accetta fino a 1500 copie.
+1. **Importa il mazzo.** Cerca una carta su Scryfall oppure incolla una lista, con quantità, set e numero di collezione, per esempio `2 Lightning Bolt (2X2) 117`. Puoi cercare tra le carte già aggiunte e filtrarle per modificate o non modificate.
+2. **Scegli l’edizione.** Per ogni carta puoi sfogliare le stampe disponibili, con la loro cornice originale, e sceglierne una.
+3. **Personalizza.** Modifica nome, tipo, testo e costo di mana, oppure trascina un PNG, JPEG o WebP sull’anteprima per cambiare l’illustrazione. Ritaglio e zoom si regolano dalla scheda **Illustrazione**. Nel testo puoi usare simboli come `{T}`, `{W/U}` o `{U/P}`.
+4. **Rifinisci la cornice.** Da **Editor cornici** sposti e ridimensioni ogni elemento, con guide di allineamento, regoli colori, ombre e sfocature, e puoi nascondere elementi su certe carte, per esempio le Terre. Colori e riquadri di forza e costituzione, fedeltà e difesa sono personalizzabili. Puoi salvare preset o importare **Set di cornici** (sei PNG trasparenti, uno per colore) e applicarli a tutto il mazzo.
+5. **Controlla.** Tieni premuto il pulsante di confronto per vedere la carta originale. Annulla e ripeti sono sempre disponibili con ⌘Z / Ctrl+Z.
+6. **Modifica più carte insieme.** Seleziona più carte per applicare preset e cornici in blocco. Con la funzione di abbinamento puoi caricare molte illustrazioni, per esempio `Lightning Bolt.jpg`, e assegnarle alle carte dal nome.
+7. **Esporta** come PDF da stampare o come immagini.
 
-Per una carta con due facce disponibili, usa **Fronte** e **Retro** sotto l’anteprima per modificare separatamente testo, illustrazione e cornice. Le modifiche al testo attivano il template sulla faccia selezionata; il PDF e le immagini esportate usano le stesse impostazioni.
+![Editor cornici con sezioni di personalizzazione e anteprima della carta](docs/screenshots/editor-cornici.jpg)
 
-Le facce orizzontali, incluse le battaglie e le carte split, sono mostrate ed esportate con orientamento orizzontale. Nel PDF vengono ruotate per occupare uno spazio di 63 × 88 mm, mantenendo l’allineamento fronte-retro. Nei template delle carte split il testo delle sezioni è modificabile insieme nel campo testo.
+### Carte a due facce e layout speciali
 
-<details>
-<summary>Set di cornici e simboli nel testo</summary>
+Per le carte a due facce usa **Fronte** e **Retro** sotto l’anteprima: ogni faccia ha testo, illustrazione e cornice propri. Battaglie e carte split sono mostrate ed esportate in orizzontale e, nel PDF, ruotate per occupare lo spazio di una carta standard.
 
-- Da **Set di cornici** importa sei PNG trasparenti allineati, uno per ogni colore e uno incolore. Attiva la miscela per fondere le cornici delle carte multicolore. Con la miscela disattivata, le multicolore usano il PNG incolore, come le carte senza colore.
-- Usa la notazione `{T}`, `{Q}`, `{E}`, `{W/U}` o `{U/P}` per inserire i simboli nel testo. L’anteprima e il PDF usano gli stessi SVG.
+### Esportazione
 
-</details>
+![Anteprima del foglio di stampa PDF con segni di taglio e opzioni di esportazione](docs/screenshots/esportazione.jpg)
 
-## Server MCP
+- **Foglio di stampa:** PDF in formato A4 o Letter, con segni di taglio opzionali. Stampa al **100%** per ottenere carte da 63 × 88 mm. Per le carte a due facce scegli il ribaltamento sul lato lungo.
+- **Carte singole:** un file ZIP con PNG o JPG, uno per faccia, con risoluzione e qualità a scelta.
+- **Abbondanza (bleed):** da 0 a 10 mm per lato, riempita con specchio dei bordi, sfocatura dell’immagine o un colore.
+- **Cosa esportare:** tutte le carte oppure solo quelle selezionate, con retro e copie configurabili, fino a 1500 copie per esportazione.
+
+## Integrazione MCP (facoltativa)
+
+Questa sezione è per chi vuole usare l’app da assistenti AI compatibili con MCP, come Claude Desktop.
 
 MTG Proxy Builder include un server MCP locale su `stdio`. Il client avvia una seconda istanza senza finestra visibile. Il server usa la stessa libreria locale dell’editor e può funzionare con l’editor aperto.
 
@@ -65,15 +75,25 @@ Su Windows imposta `command` sul percorso di `MTG Proxy Builder.exe`, con i back
 
 | Strumenti | Operazioni |
 | --- | --- |
-| `list_projects`, `get_project` | Elenca e legge i progetti salvati. |
-| `search_cards`, `list_printings`, `get_printing` | Cerca carte, edizioni e dettagli su Scryfall. |
-| `parse_decklist`, `import_decklist` | Controlla le righe offline o importa la lista da Scryfall in un nuovo progetto. Usa `allowPartial: true` per salvare le righe riuscite anche in presenza di errori. |
-| `import_image`, `save_project_copy` | Importa illustrazioni o cornici e salva un progetto completo con un nuovo ID. Per modificare un progetto esistente, parti dai dati restituiti da `get_project`. |
-| `export_pdf`, `export_cards` | Esporta un progetto salvato in PDF A4 o Letter oppure in uno ZIP con PNG o JPG. Indica un nuovo percorso assoluto in una cartella esistente. |
+| `describe_model`, `get_schema`, `list_fonts`, `list_symbols` | Spiegano come modificare i progetti: regole delle patch, chiavi ammesse, tipi di cornice, zone, valori predefiniti, JSON Schema, font di sistema e simboli. Conviene partire da `describe_model`. |
+| `list_projects`, `get_project`, `create_project`, `duplicate_project`, `replace_project`, `delete_project` | Gestiscono la libreria: elenco, lettura, creazione, copia, sovrascrittura e cancellazione dei progetti. |
+| `update_project` | Modifica con una merge patch il nome, la cornice condivisa, lo stile per le carte originali modificate, la base Full art e le impostazioni dei modelli. |
+| `list_cards`, `get_card` | Elencano le carte con filtro per testo o stato di modifica e leggono una carta, anche con la cornice del progetto già applicata. |
+| `add_cards`, `add_card`, `add_custom_card`, `change_printing`, `move_card`, `remove_cards` | Aggiungono carte da una lista, da un'edizione Scryfall o in bianco, cambiano edizione, riordinano e rimuovono. |
+| `update_cards`, `reset_card`, `copy_card_style` | Modificano più carte con la stessa patch (testi, copie, illustrazione, ritaglio, cornice, zone, elementi nascosti, stili del testo, forza e costituzione, divisori, specchio della cornice), ripristinano il fronte o il retro e copiano lo stile da una carta ad altre. |
+| `save_preset`, `delete_preset`, `save_frame_set`, `delete_frame_set` | Creano, aggiornano ed eliminano preset di cornice e set di cornici. |
+| `search_cards`, `list_printings`, `get_printing` | Cercano carte, edizioni e dettagli su Scryfall. |
+| `parse_decklist`, `import_decklist` | Controllano le righe offline o importano la lista da Scryfall in un nuovo progetto. Usa `allowPartial: true` per salvare le righe riuscite anche in presenza di errori. |
+| `import_image`, `import_image_data`, `apply_artwork_folder`, `list_assets`, `get_asset` | Importano immagini da file o base64, assegnano a una cartella di illustrazioni o cornici le carte con lo stesso nome, elencano e mostrano le immagini usate da un progetto. |
+| `render_card` | Restituisce l'immagine PNG di una faccia, disegnata come verrà stampata, per controllare le modifiche. |
+| `save_project_copy` | Salva un progetto completo con un nuovo ID. |
+| `export_pdf`, `export_cards` | Esportano un progetto salvato in PDF A4 o Letter oppure in uno ZIP con PNG o JPG, anche solo per le carte indicate in `cardIds`. Indica un nuovo percorso assoluto in una cartella esistente. |
+
+Le modifiche valgono sui file del progetto e sono controllate con lo stesso schema dell'editor. Le immagini indicate devono essere già state importate. L'editor tiene il progetto aperto in memoria e lo salva a ogni modifica: dopo una modifica via MCP riapri il progetto (cambia progetto e torna indietro, oppure riavvia l'editor) e non modificare lo stesso progetto da entrambe le parti contemporaneamente.
 
 I nuovi progetti compaiono nell’elenco quando l’editor torna in primo piano. Lo smoke test MCP si avvia con `npm run build && npm run test:mcp`.
 
-## Sviluppo
+## Per sviluppatori
 
 Con Node.js 24:
 

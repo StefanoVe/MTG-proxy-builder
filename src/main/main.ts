@@ -2,21 +2,20 @@ import { errorMessage, locales, LocalizedError, resolveLocale, translate } from 
 import type { Locale } from '../shared/i18n.js';
 import { app, BrowserWindow, dialog, ipcMain, protocol, shell } from 'electron';
 import type { IpcMainInvokeEvent, OpenDialogOptions } from 'electron';
-import { execFile } from 'node:child_process';
 import { constants, mkdtempSync, rmSync } from 'node:fs';
 import { access, copyFile, readdir, rename, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { promisify } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import { projectSchema } from '../shared/model.js';
 import { cardArchiveLimit, pdfMaxBytes } from '../shared/print.js';
 import { openCardArchive } from './card-archive.js';
 import { getCard, printings, resolveDeck, search } from './catalog.js';
+import { listSystemFonts } from './fonts.js';
 import { startMacUpdate, startWindowsUpdate } from './install-update.js';
 import { checkForUpdate, findUpdateAsset, releasesURL } from './updates.js';
-import { atomicWrite, getProject, imageLimit, imageResponse, listProjects, readLimitedFile, saveProject, storeImage } from './storage.js';
+import { atomicWrite, getProject, imageLimit, imageResponse, deleteProject, listProjects, readLimitedFile, saveProject, storeImage } from './storage.js';
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'proxy-asset', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 const rendererPath = fileURLToPath(new URL('../../dist/index.html', import.meta.url));
@@ -33,23 +32,6 @@ let activeCardArchive: {
 } | undefined;
 const idSchema = z.uuid();
 const imageExtensions = ['png', 'jpg', 'jpeg', 'webp'];
-const execFileAsync = promisify(execFile);
-let systemFonts: Promise<string[]> | undefined;
-
-async function listSystemFonts(): Promise<string[]> {
-  if (!systemFonts) systemFonts = (async () => {
-    const script = process.platform === 'darwin'
-      ? ['-l', 'JavaScript', '-e', 'ObjC.import("AppKit"); ObjC.deepUnwrap($.NSFontManager.sharedFontManager.availableFontFamilies).join("\\n")']
-      : process.platform === 'win32'
-        ? ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', 'Add-Type -AssemblyName PresentationCore; [System.Windows.Media.Fonts]::SystemFontFamilies | ForEach-Object { $_.Source }']
-        : ['--format=%{family}\\n'];
-    const command = process.platform === 'darwin' ? '/usr/bin/osascript' : process.platform === 'win32' ? 'powershell.exe' : 'fc-list';
-    const { stdout } = await execFileAsync(command, script, { timeout: 15_000, maxBuffer: 2 * 1024 * 1024, windowsHide: true });
-    return [...new Set(stdout.split(/[\r\n]+/).map(font => font.trim()).filter(font => font.length > 0 && font.length <= 256))]
-      .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
-  })().catch(() => ['Arial', 'Arial Black', 'Calibri', 'Cambria', 'Georgia', 'Helvetica', 'Times New Roman', 'Verdana']);
-  return systemFonts;
-}
 
 function handle<T extends unknown[], R>(channel: string, schema: z.ZodType<T>, run: (...args: T) => R) {
   ipcMain.handle(channel, async (event: IpcMainInvokeEvent, ...args: unknown[]) => {
@@ -102,6 +84,12 @@ handle('projects:open', z.tuple([idSchema]), getProject);
 handle('projects:save', z.tuple([projectSchema]), project => {
   writing++;
   const job = pendingSave.then(() => saveProject(project));
+  pendingSave = job.catch(() => {}).finally(() => { writing--; });
+  return job;
+});
+handle('projects:delete', z.tuple([idSchema]), id => {
+  writing++;
+  const job = pendingSave.then(() => deleteProject(id));
   pendingSave = job.catch(() => {}).finally(() => { writing--; });
   return job;
 });
