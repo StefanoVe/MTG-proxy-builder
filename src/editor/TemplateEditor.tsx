@@ -33,7 +33,6 @@ type Translate = (key: MessageKey) => string;
 type Align = 'left' | 'center' | 'right';
 type SectionId = 'images' | 'essentials' | 'text' | 'shading' | 'dividers' | 'decorations' | 'symbols' | 'cardColors' | 'stats' | 'layout';
 type EditorZone = keyof Zones;
-type Motif = Extract<FrameDecoration['source'], { kind: 'motif' }>['motif'];
 export type FrameEditorTab = Template | 'custom';
 export type EditorPreviewState = {
   statsSample: StatsSample;
@@ -44,10 +43,6 @@ export type EditorPreviewState = {
 type Section = { id: SectionId; title: string; icon: IconName; help: string; keywords: string; count?: number; body: ReactNode };
 
 const suggestedFontNames = ['Georgia', 'Palatino', 'Palatino Linotype', 'Book Antiqua', 'Garamond', 'Baskerville', 'Cambria', 'Times New Roman'];
-const motifChoices: { motif: Motif; label: MessageKey }[] = [
-  { motif: 'frame', label: 'motifFrame' }, { motif: 'corners', label: 'motifCorners' },
-  { motif: 'flourish', label: 'motifFlourish' }, { motif: 'seal', label: 'motifSeal' }
-];
 const zoneChoices: { zone: EditorZone; label: MessageKey }[] = [
   { zone: 'art', label: 'art' }, { zone: 'title', label: 'zoneName' }, { zone: 'type', label: 'type' },
   { zone: 'rules', label: 'text' }, { zone: 'stats', label: 'stats' }, { zone: 'artist', label: 'zoneSignature' }
@@ -435,13 +430,6 @@ export function TemplateEditor({ tab, selectTab, appearance, defaultAppearance, 
     }
   }
 
-  function addMotif(motif: Motif, name: string) {
-    addLayer({
-      id: crypto.randomUUID(), name, source: { kind: 'motif', motif }, rect: { x: 0, y: 0, w: 100, h: 100 },
-      opacity: 1, tint: 'card', color: '#fff8ea', fit: 'stretch'
-    });
-  }
-
   function shiftLayer(index: number, step: number) {
     const next = [...decorations];
     [next[index], next[index + step]] = [next[index + step], next[index]];
@@ -605,13 +593,6 @@ export function TemplateEditor({ tab, selectTab, appearance, defaultAppearance, 
           <img src={assetURL(appearance.overlay)} alt="" /><span>{t('legacyOverlay')}</span>
           <button className="icon-button" aria-label={t('removePngOverlay')} onClick={() => patch({ overlay: undefined })}><Icon name="remove" /></button>
         </div>}
-        <div className="editor-stack">
-          <span className="editor-label">{t('motifsIncluded')}</span>
-          <div className="editor-chips" role="group" aria-label={t('motifsIncluded')}>
-            {motifChoices.map(choice => <button key={choice.motif} type="button" className="editor-chip"
-              disabled={decorations.length >= maxDecorations} onClick={() => addMotif(choice.motif, t(choice.label))}>{t(choice.label)}</button>)}
-          </div>
-        </div>
         {!!decorations.length && <ol className="template-layer-list" aria-label={t('layers')}>
           {decorations.map((item, index) => <li key={item.id}>
             {renaming?.id === item.id
