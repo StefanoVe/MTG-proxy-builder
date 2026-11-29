@@ -43,3 +43,11 @@ test('picks the dmg matching the architecture from the official release only', a
   assets = [{ name: 'App-1.0.0-arm64.dmg', browser_download_url: 'https://evil.example/App-arm64.dmg', size: 7 }];
   assert.equal(await findUpdateAsset('-arm64.dmg'), null);
 });
+
+test('accepts the repository URL in the letter case GitHub returns', async t => {
+  const url = 'https://github.com/StefanoVe/MTG-proxy-builder/releases/download/v1.0.0-build.1/MTG.Proxy.Builder-1.0.0-arm64.dmg';
+  t.mock.method(globalThis, 'fetch', async () => Response.json({
+    tag_name: 'v1.0.0-build.1', assets: [{ name: 'MTG.Proxy.Builder-1.0.0-arm64.dmg', browser_download_url: url, size: 7 }]
+  }));
+  assert.deepEqual(await findUpdateAsset('-arm64.dmg'), { url, size: 7 });
+});

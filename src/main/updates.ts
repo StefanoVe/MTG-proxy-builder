@@ -23,8 +23,9 @@ export async function findUpdateAsset(suffix: string): Promise<UpdateAsset | nul
     const assets = (await latestRelease())?.assets;
     if (!Array.isArray(assets)) return null;
     const asset = assets.find(item => typeof item?.name === 'string' && item.name.endsWith(suffix));
-    const prefix = `https://github.com/${repository}/releases/download/`;
-    if (typeof asset?.browser_download_url !== 'string' || !asset.browser_download_url.startsWith(prefix)) return null;
+    // GitHub may return the repository name with different letter case than the one configured here.
+    const prefix = `https://github.com/${repository}/releases/download/`.toLowerCase();
+    if (typeof asset?.browser_download_url !== 'string' || !asset.browser_download_url.toLowerCase().startsWith(prefix)) return null;
     if (!Number.isSafeInteger(asset.size) || asset.size <= 0) return null;
     return { url: asset.browser_download_url, size: asset.size };
   } catch {
