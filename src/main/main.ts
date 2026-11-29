@@ -89,7 +89,7 @@ handle('projects:save', z.tuple([projectSchema]), project => {
 });
 handle('projects:delete', z.tuple([idSchema]), id => {
   writing++;
-  const job = pendingSave.then(() => deleteProject(id));
+  const job = pendingSave.then(() => deleteProject(id)).catch(error => { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; });
   pendingSave = job.catch(() => {}).finally(() => { writing--; });
   return job;
 });
