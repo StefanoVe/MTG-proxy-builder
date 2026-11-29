@@ -110,6 +110,8 @@ export const templateAppearanceSchema = z.object({
   zones: zonesSchema, overlay: assetId.optional(), symbolOverrides: symbolOverridesSchema.optional(),
   textColor: hexColor, fontFamily: fontFamilySchema.optional(), accent: hexColor.optional(), divider: z.boolean(),
   textStyles: z.partialRecord(z.enum(frameTextAreas), frameTextStyleSchema).optional(),
+  /** Mana cost symbol size, as a percentage of the default size. */
+  manaScale: z.number().int().min(30).max(100).optional(),
   titleShade: z.number().min(0).max(1), rulesShade: z.number().min(0).max(1),
   autoTextColor: z.boolean().optional(),
   autoTextColors: z.partialRecord(z.enum(cardColorTextAreas), z.boolean()).optional(), shadeColor: hexColor.optional(),
@@ -161,8 +163,6 @@ const cardSideSchema = z.object({
   frameOverride: z.boolean().optional(),
   /** Per-card maximum text size, layered over the frame's text styles. */
   textStyleOverrides: z.partialRecord(z.enum(frameTextAreas), z.object({ size: z.number().int().min(8).max(96).optional() })).optional(),
-  /** Per-card mana cost size, as a percentage of the default symbol size. */
-  manaScale: z.number().int().min(30).max(100).optional(),
   dividerOverrides: z.object({ titleDivider: z.boolean().optional(), divider: z.boolean().optional() }).optional(),
   statsOverrides: statsAppearanceSchema.optional(),
   textAlignOverrides: z.partialRecord(z.enum(frameTextAreas), frameTextAlignSchema).optional(),
@@ -286,8 +286,8 @@ export function sideState(card: Card): NonNullable<Card['backSide']> {
 }
 
 export function sideFrameSettings(card: Card) {
-  const { frame, zoneOverrides, hiddenZones, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides, manaScale, frameOverride } = card;
-  return { frame, zoneOverrides, hiddenZones, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides, manaScale, frameOverride };
+  const { frame, zoneOverrides, hiddenZones, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides, frameOverride } = card;
+  return { frame, zoneOverrides, hiddenZones, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides, frameOverride };
 }
 
 export function rebaseBackSide(card: Card, source: CardData): Card['backSide'] {
@@ -303,6 +303,18 @@ export function rebaseBackSide(card: Card, source: CardData): Card['backSide'] {
   return { ...card.backSide, fields, frame };
 }
 
+/** Whether the side's frame or style settings differ from the defaults; art, crop and text are ignored. */
+export function isSideStyled(side: Card): boolean {
+  const { frame } = side;
+  const defaultFrame = side.source.printingId
+    ? frame.kind === 'printing' && !frame.artZone
+    : frame.kind === 'modern' && frame.tone === 'auto';
+  return !defaultFrame || !!side.frameOverride || (side.hiddenZones?.length ?? 0) > 0
+    || [side.zoneOverrides, side.textAlignOverrides, side.statsOverrides, side.dividerOverrides]
+      .some(group => Object.values(group ?? {}).some(value => value !== undefined))
+    || Object.values(side.textStyleOverrides ?? {}).some(value => value?.size !== undefined);
+}
+
 export function isCardModified(card: Card): boolean {
   if (card.backSide && isCardModified(cardSide(card, true))) return true;
   const { frame, crop } = card;
@@ -314,7 +326,6 @@ export function isCardModified(card: Card): boolean {
     || Object.values(card.zoneOverrides ?? {}).some(value => value !== undefined)
     || Object.values(card.textAlignOverrides ?? {}).some(value => value !== undefined)
     || Object.values(card.textStyleOverrides ?? {}).some(value => value?.size !== undefined)
-    || card.manaScale !== undefined
     || card.frameOverride
     || Object.values(card.statsOverrides ?? {}).some(value => value !== undefined)
     || Object.values(card.dividerOverrides ?? {}).some(value => value !== undefined)) return true;

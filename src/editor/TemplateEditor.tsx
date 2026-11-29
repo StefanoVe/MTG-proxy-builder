@@ -503,6 +503,10 @@ export function TemplateEditor({ tab, selectTab, appearance, defaultAppearance, 
     value, label: `${value}%`, visual: <OpacityVisual opacity={value / 100} />
   }));
 
+  const manaScaleChoices: VisualOption<number>[] = [100, 80, 65, 50].map(value => ({
+    value, label: `${value}%`, visual: <span className="editor-aa" style={{ fontSize: Math.round(value * 0.15) }} aria-hidden="true">{value}</span>
+  }));
+
   const layoutSection: Section = {
     id: 'layout', title: t('editorSectionLayout'), icon: 'zone', help: t('editorHelpLayout'), keywords: sectionKeywords.layout,
     body: <div className="editor-stack">
@@ -523,6 +527,9 @@ export function TemplateEditor({ tab, selectTab, appearance, defaultAppearance, 
           value={appearance.textStyles?.[textArea]?.size ?? (textArea === 'artist' ? artistBase : defaultFrameTextSizes[textArea])}
           options={sizeChoices(t, textArea === 'artist' ? artistBase : defaultFrameTextSizes[textArea])}
           custom={{ min: 8, max: 96, unit: 'px' }} help={t('rulesTextSizeHelp')} onChange={size => editTextStyle(textArea, { size })} />}
+        {textArea === 'title' && <VisualChoice label={t('manaCostSize')} value={appearance.manaScale ?? 100}
+          options={manaScaleChoices} custom={{ min: 30, max: 100, unit: '%' }}
+          onChange={scale => patch({ manaScale: scale >= 100 ? undefined : Math.max(30, Math.round(scale)) })} />}
       </div>}
     </div>
   };

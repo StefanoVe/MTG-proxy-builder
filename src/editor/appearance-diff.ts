@@ -13,7 +13,7 @@ const appearanceGroups: AppearanceChange[] = [
   { id: 'symbols', keys: ['symbolOverrides'] },
   { id: 'stats', keys: ['statsAppearance'] },
   { id: 'zones', keys: ['zones'] },
-  { id: 'textStyles', keys: ['textStyles'] }
+  { id: 'textStyles', keys: ['textStyles', 'manaScale'] }
 ];
 
 /** Drops undefined values, empty arrays and empty objects, and sorts object keys, so equivalent values compare equal. */

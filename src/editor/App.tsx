@@ -7,7 +7,7 @@ import { clearInvalidFrameMirrors, usesProjectFrame, customFrameAppearance, fram
 import type { CustomFrame } from '../shared/templates.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { assetURL, blankCard, cardSide, frameColorNames, frameColors, createCard, createProject, defaultCrop, defaultZones, isCardModified, isTemplate, rebaseBackSide, sideFrameSettings, sideOrientation, sideState, templateNames } from '../shared/model.js';
+import { assetURL, blankCard, cardSide, frameColorNames, frameColors, createCard, createProject, defaultCrop, defaultZones, isCardModified, isSideStyled, isTemplate, rebaseBackSide, sideFrameSettings, sideOrientation, sideState, templateNames } from '../shared/model.js';
 import type { Card, DeckEntry, FrameColor, FrameSet, Printing, Project, Rect, Template, TemplateAppearance, Zones } from '../shared/model.js';
 import { matchesCardSearch, parseDeckRows } from '../shared/deck.js';
 import { cardsWithSharedArt } from '../shared/shared-art.js';
@@ -35,7 +35,7 @@ import { detectedArtZone, pngArtZone } from './compose.js';
 type ExportMode = 'sheet' | 'cards';
 type Panel = 'deck' | 'deck-settings' | 'batch' | 'print' | ExportMode | 'printings' | 'frames' | 'switch-project';
 type WorkspacePane = 'deck' | 'preview' | 'properties';
-type FrameSettings = Pick<Card, 'zoneOverrides' | 'hiddenZones' | 'dividerOverrides' | 'statsOverrides' | 'textAlignOverrides' | 'textStyleOverrides' | 'manaScale'>;
+type FrameSettings = Pick<Card, 'zoneOverrides' | 'hiddenZones' | 'dividerOverrides' | 'statsOverrides' | 'textAlignOverrides' | 'textStyleOverrides'>;
 const workspacePanes: WorkspacePane[] = ['deck', 'preview', 'properties'];
 const usesArt = (card: Card) => card.source.editable && card.frame.kind !== 'printing';
 const imageKey = (projectId: string, card: Card) => `${projectId}/${card.id}/${card.source.printingId}/${usesArt(card) ? 'art' : 'scan'}`;
@@ -786,7 +786,12 @@ export function App() {
   const loadingImage = !!selectedRendered && (imageLoads.has(imageKey(project.id, selectedRendered)) || needsDownload(selectedRendered));
   const missingArtwork = !!selectedRendered?.source.printingId && usesArt(selectedRendered)
     && !(selectedRendered.art || selectedRendered.source.images.art) && !selectedRendered.hiddenZones?.includes('art');
-  const mirrorOptions = card && frameResolver ? frameResolver.mirrorOptions(card, back) : [];
+  const mirrorOptions = (card && frameResolver ? frameResolver.mirrorOptions(card, back) : [])
+    .filter(option => {
+      const source = project.cards.find(item => item.id === option.cardId);
+      return !!source && (isSideStyled(cardSide(source, option.back))
+        || (mirror?.cardId === option.cardId && mirror.back === option.back));
+    });
   if (mirror && mirrorSource?.frame.kind === 'printing') mirrorOptions.push(mirror);
   const mirrorChoices = new Map(project.cards.map((item, index) => [item.id, { item, number: index + 1 }]));
   const mirrorLabels = mirrorOptions.map(option => {
@@ -1130,8 +1135,8 @@ export function App() {
           change: changeFrameMirror
         } : undefined}
         copyFrame={canCopyFrame ? () => {
-          const { frame, zoneOverrides, hiddenZones, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides, manaScale } = selectedRendered;
-          setCopiedFrame(structuredClone({ frame, settings: { zoneOverrides, hiddenZones, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides, manaScale } }));
+          const { frame, zoneOverrides, hiddenZones, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides } = selectedRendered;
+          setCopiedFrame(structuredClone({ frame, settings: { zoneOverrides, hiddenZones, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides } }));
           setNotice({ key: 'frameCopied' });
         } : undefined}
         pasteFrame={copiedFrame && !mirror ? () => {
@@ -1143,7 +1148,7 @@ export function App() {
         resetCard={() => setConfirmResetCard(true)}
         update={patch => {
           const converts = selectedRendered.frame.kind === 'printing' && !mirror && patch.frame?.kind === 'template'
-            && ('fields' in patch || 'textAlignOverrides' in patch || 'statsOverrides' in patch || 'textStyleOverrides' in patch || 'manaScale' in patch);
+            && ('fields' in patch || 'textAlignOverrides' in patch || 'statsOverrides' in patch || 'textStyleOverrides' in patch);
           updateSide(card.id, patch, true);
           if (converts) setNotice({ key: 'convertedToTemplate', template: t(templateNames[printingEditFrame.template]), undo: true });
         }}
