@@ -1,7 +1,8 @@
 import { McpServer } from '@modelcontextprotocol/server';
-import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import { serveStdio, StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { app, BrowserWindow } from 'electron';
 import { constants } from 'node:fs';
+import { Socket } from 'node:net';
 import { copyFile, link, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -187,15 +188,14 @@ function createServer() {
 }
 
 export function startMcp() {
-  const server = serveStdio(createServer, { onerror: error => console.error(error.message) });
+  // The packaged Windows app is a GUI process: process.stdin reaches EOF immediately, so read the inherited pipe directly.
+  const stdin = process.platform === 'win32' ? new Socket({ fd: 0, readable: true, writable: false }) : process.stdin;
+  const wire = new StdioServerTransport(stdin);
+  const server = serveStdio(createServer, { transport: wire, onerror: error => console.error(error.message) });
   const stop = (event: string) => () => {
     console.error(`MCP stdin ${event}; shutting down.`);
-    process.stdin.off('end', onEnd);
-    process.stdin.off('close', onClose);
     void server.close().finally(() => app.quit());
   };
-  const onEnd = stop('end');
-  const onClose = stop('close');
-  process.stdin.once('end', onEnd);
-  process.stdin.once('close', onClose);
+  stdin.once('end', stop('end'));
+  stdin.once('close', stop('close'));
 }
