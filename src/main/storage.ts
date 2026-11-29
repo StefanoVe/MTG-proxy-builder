@@ -10,7 +10,7 @@ import { isWebP, webpSize } from './webp.js';
 
 export const imageLimit = 32 * 1024 * 1024;
 const root = () => app.getPath('userData');
-const projectDir = () => join(root(), 'projects');
+export const projectDir = () => join(root(), 'projects');
 const imageDir = () => join(root(), 'images');
 
 export async function atomicWrite(path: string, data: string | Uint8Array) {

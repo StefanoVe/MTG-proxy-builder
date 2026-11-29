@@ -219,6 +219,7 @@ export type ProxyAPI = {
   onUpdateProgress(listener: (fraction: number) => void): () => void;
   fonts(): Promise<string[]>;
   projects(): Promise<Array<Pick<Project, 'id' | 'name'>>>;
+  onProjectsChanged(listener: (ids: string[]) => void): () => void;
   open(id: string): Promise<Project>;
   save(project: Project): Promise<void>;
   deleteProject(id: string): Promise<void>;

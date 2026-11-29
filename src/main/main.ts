@@ -2,7 +2,7 @@ import { errorMessage, locales, LocalizedError, resolveLocale, translate } from 
 import type { Locale } from '../shared/i18n.js';
 import { app, BrowserWindow, dialog, ipcMain, protocol, shell } from 'electron';
 import type { IpcMainInvokeEvent, OpenDialogOptions } from 'electron';
-import { constants, mkdtempSync, rmSync } from 'node:fs';
+import { constants, mkdirSync, mkdtempSync, rmSync, watch } from 'node:fs';
 import { access, copyFile, readdir, rename, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -15,7 +15,7 @@ import { getCard, printings, resolveDeck, search } from './catalog.js';
 import { listSystemFonts } from './fonts.js';
 import { startMacUpdate, startWindowsUpdate } from './install-update.js';
 import { checkForUpdate, findUpdateAsset, releasesURL } from './updates.js';
-import { atomicWrite, getProject, imageLimit, imageResponse, deleteProject, listProjects, readLimitedFile, saveProject, storeImage } from './storage.js';
+import { atomicWrite, getProject, imageLimit, imageResponse, deleteProject, listProjects, projectDir, readLimitedFile, saveProject, storeImage } from './storage.js';
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'proxy-asset', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 const rendererPath = fileURLToPath(new URL('../../dist/index.html', import.meta.url));
@@ -24,6 +24,7 @@ let window: BrowserWindow | null = null;
 let locale: Locale = 'en';
 let pendingSave = Promise.resolve();
 let writing = 0;
+let lastOwnWrite = 0;
 let activeCardArchive: {
   id: string;
   file: ReturnType<typeof openCardArchive>;
@@ -84,7 +85,7 @@ handle('projects:open', z.tuple([idSchema]), getProject);
 handle('projects:save', z.tuple([projectSchema]), project => {
   writing++;
   const job = pendingSave.then(() => saveProject(project));
-  pendingSave = job.catch(() => {}).finally(() => { writing--; });
+  pendingSave = job.catch(() => {}).finally(() => { writing--; lastOwnWrite = Date.now(); });
   return job;
 });
 handle('projects:delete', z.tuple([idSchema]), id => {
@@ -241,7 +242,28 @@ function createWindow() {
       .then(() => { if (!editor.isDestroyed()) editor.close(); });
   });
   editor.on('closed', () => { window = null; });
+  watchProjects(editor);
   void editor.loadFile(rendererPath);
+}
+
+/** Tells the editor when another process (MCP) rewrote a project file. */
+function watchProjects(editor: BrowserWindow) {
+  const dir = projectDir();
+  mkdirSync(dir, { recursive: true });
+  let timer: NodeJS.Timeout | undefined;
+  const changed = new Set<string>();
+  const watcher = watch(dir, (_event, file) => {
+    if (!file?.endsWith('.json')) return;
+    changed.add(file.slice(0, -5));
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const ids = [...changed];
+      changed.clear();
+      if (writing || Date.now() - lastOwnWrite < 1500 || editor.isDestroyed()) return;
+      editor.webContents.send('projects:changed', ids);
+    }, 250);
+  });
+  editor.on('closed', () => { clearTimeout(timer); watcher.close(); });
 }
 
 const mcpEnabled = true;

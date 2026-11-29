@@ -281,6 +281,22 @@ export function App() {
       showProject(last ? await window.proxy.open(last.id) : createProject(t('untitledDeck')));
     }).catch(cause => { showProject(createProject(t('untitledDeck'))); setError(errorMessage(cause, locale)); });
   }, []);
+  useEffect(() => window.proxy.onProjectsChanged(ids => {
+    void window.proxy.projects().then(setProjects).catch(() => {});
+    const current = live.current;
+    if (!current || !ids.includes(current.id)) return;
+    void window.proxy.open(current.id).then(next => {
+      if (live.current?.id !== next.id || JSON.stringify(next) === JSON.stringify(live.current)) return;
+      revision.current++;
+      live.current = next;
+      setProject(next);
+      setActive(id => next.cards.some(card => card.id === id) ? id : next.cards[0]?.id ?? '');
+      setSelected(new Set());
+      setHistory([]);
+      setFuture([]);
+      lastHistory.current = 0;
+    }).catch(() => {});
+  }), []);
   useEffect(() => { void window.proxy.fonts().then(setSystemFonts).catch(() => {}); }, []);
   useEffect(() => {
     let active = true;

@@ -13,6 +13,11 @@ const bridge: ProxyAPI = {
     ipcRenderer.on('updates:progress', forward);
     return () => { ipcRenderer.removeListener('updates:progress', forward); };
   },
+  onProjectsChanged: listener => {
+    const forward = (_event: unknown, ids: string[]) => listener(ids);
+    ipcRenderer.on('projects:changed', forward);
+    return () => { ipcRenderer.removeListener('projects:changed', forward); };
+  },
   fonts: () => ipcRenderer.invoke('fonts:list'),
   projects: () => ipcRenderer.invoke('projects:list'),
   open: id => ipcRenderer.invoke('projects:open', id),

@@ -218,7 +218,7 @@ function modelReference() {
       limits: { cardRows: 1500, copiesPerPdf: 1500, archiveImages: 3000 }
     },
     notes: [
-      'The editor keeps the open project in memory and saves it on every edit. After changing a project through MCP, reopen it in the editor (switch project and back, or restart) and avoid editing the same project in both places at once.',
+      'The open editor reloads a project automatically when MCP changes it. Avoid editing the same project in both places at once.',
       'Text fields use symbols like {T}, {W/U}, {U/P}. Use list_symbols for the valid tokens.'
     ]
   };
