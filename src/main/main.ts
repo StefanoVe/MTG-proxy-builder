@@ -230,6 +230,7 @@ handle('files:save-card-archive', z.tuple([idSchema, z.string().max(100)]), asyn
 function createWindow() {
   const editor = new BrowserWindow({
     width: 1400, height: 900, minWidth: 320, minHeight: 520, backgroundColor: '#202830',
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hidden' as const, trafficLightPosition: { x: 16, y: 22 } } : {}),
     webPreferences: {
       preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)),
       sandbox: true, contextIsolation: true, nodeIntegration: false
@@ -255,7 +256,7 @@ function createWindow() {
   void editor.loadFile(rendererPath);
 }
 
-const mcpEnabled = false;
+const mcpEnabled = true;
 const mcpRequested = process.argv.includes('--mcp');
 if (mcpRequested && !mcpEnabled) {
   console.error('MCP support is temporarily disabled.');

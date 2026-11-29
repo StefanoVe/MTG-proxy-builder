@@ -77,6 +77,9 @@ label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   align-items: center;
   gap: 16px;
 }
+.mac .toolbar { padding-inline: 84px 12px; -webkit-app-region: drag; }
+.mac .toolbar :is(button, select, input, a, [role="combobox"], .select-trigger) { -webkit-app-region: no-drag; }
+.mac .toolbar .primary { border-top-right-radius: 8px; }
 .brand, .project-tools, .output-tools { display: flex; align-items: center; gap: 8px; }
 .brand { white-space: nowrap; font-weight: 700; font-size: 15px; gap: 12px; }
 .brand i {

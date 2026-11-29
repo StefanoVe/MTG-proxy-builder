@@ -5,3 +5,4 @@ import { UpdateNotice } from './UpdateNotice.js';
 import './styles.css';
 
 createRoot(document.getElementById('root')!).render(<I18nProvider><App /><UpdateNotice /></I18nProvider>);
+if (navigator.userAgent.includes('Macintosh')) document.documentElement.classList.add('mac');
