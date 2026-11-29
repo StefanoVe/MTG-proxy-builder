@@ -11,7 +11,7 @@ import type { UpdateAsset } from './updates.js';
 async function download(asset: UpdateAsset, file: string) {
   const response = await fetch(asset.url, { signal: AbortSignal.timeout(10 * 60_000) });
   if (!response.ok || !response.body) throw new Error(`Update download failed (${response.status}).`);
-  await pipeline(Readable.fromWeb(response.body as WebReadableStream), createWriteStream(file));
+  await pipeline(Readable.fromWeb(response.body as WebReadableStream), createWriteStream(file, { mode: 0o755 }));
   if ((await stat(file)).size !== asset.size) throw new Error('Downloaded update is incomplete.');
 }
 
