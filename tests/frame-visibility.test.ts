@@ -14,6 +14,18 @@ test('visibility conditions match the chosen field and can negate a match', () =
   assert.equal(hiddenByCondition(undefined, fields), false);
 });
 
+test('a query can list alternatives separated by a vertical bar', () => {
+  const creature = { name: 'Bria', type: 'Legendary Creature — Otter Rogue', rules: '' };
+  const walker = { name: 'Daretti', type: 'Legendary Planeswalker — Daretti', rules: '' };
+  const artifact = { name: 'Sol Ring', type: 'Artifact', rules: '' };
+  const condition = { field: 'type', query: 'Creature | Planeswalker|Vehicle|', negate: false } as const;
+  assert.equal(hiddenByCondition(condition, creature), true);
+  assert.equal(hiddenByCondition(condition, walker), true);
+  assert.equal(hiddenByCondition(condition, artifact), false);
+  assert.equal(hiddenByCondition({ ...condition, negate: true }, artifact), true);
+  assert.equal(hiddenByCondition({ field: 'type', query: ' | ', negate: true }, artifact), false);
+});
+
 test('a saved project preserves separate conditions for each divider and decoration', () => {
   const appearance = templateAppearance(newTemplate('full-art'));
   appearance.titleDividerHideWhen = { field: 'name', query: 'Island', negate: false };
