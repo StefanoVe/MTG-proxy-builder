@@ -570,6 +570,12 @@ try {
   await zoneX.fill('12');
   await zoneX.press('Enter');
   await until(() => zoneX.inputValue(), value => value === '12');
+  // Arrow keys nudge the selected element even when its guide has no focus.
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press('ArrowLeft');
+  await until(() => zoneX.inputValue(), value => value === '11');
+  await page.keyboard.press('ArrowRight');
+  await until(() => zoneX.inputValue(), value => value === '12');
   await pressElement('Testo');
   await openExactValues();
   await zoneX.waitFor();

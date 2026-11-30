@@ -291,7 +291,7 @@ export function Preview({ card, back = false, showThirds = false, onCrop, zone, 
     const hit = zoneAt(event);
     if (hit) onSelectElement(hit);
   }
-  function onGuideKey(event: KeyboardEvent<HTMLDivElement>) {
+  function onGuideKey(event: Pick<globalThis.KeyboardEvent, 'key' | 'shiftKey' | 'altKey' | 'preventDefault'>) {
     if (!rect || !onZone) return;
     const direction = keyMoves[event.key];
     if (!direction) return;
@@ -301,6 +301,23 @@ export function Preview({ card, back = false, showThirds = false, onCrop, zone, 
     const dy = direction[1] * step;
     onZone(event.altKey ? resizeRect(rect, 'se', dx, dy) : moveRect(rect, dx, dy));
   }
+
+  const guideKey = useRef(onGuideKey);
+  guideKey.current = onGuideKey;
+  const movable = live && !!rect && !!onZone;
+  // Arrow keys nudge the selected guide even when it has no focus, unless focus is in a control that uses them.
+  useEffect(() => {
+    if (!movable) return;
+    function nudge(event: globalThis.KeyboardEvent) {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || !keyMoves[event.key]) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.matches('[role]:not([role="group"])')
+        || target?.closest('input, textarea, select, [contenteditable="true"], dialog[open], [role="tablist"], [role="radiogroup"], [role="listbox"], [role="menu"]')) return;
+      guideKey.current(event);
+    }
+    window.addEventListener('keydown', nudge);
+    return () => window.removeEventListener('keydown', nudge);
+  }, [movable]);
 
   return <div className="preview-wrap">
     <div className={`card-preview ${canDrag ? 'is-draggable' : ''} ${selectable && hover ? 'has-zone-hover' : ''}`} style={!sheet && sideOrientation(card, back) === 'landscape' ? { aspectRatio: '88 / 63' } : undefined}
