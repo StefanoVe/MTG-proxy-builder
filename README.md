@@ -1,64 +1,67 @@
 # MTG Proxy Builder
 
-Crea e stampa proxy di Magic: The Gathering su macOS e Windows. Importa una decklist, personalizza le carte e porta il mazzo su carta o esportalo come immagini.
+Create and print Magic: The Gathering proxies on macOS and Windows. Import a decklist, customize your cards, and take the deck to paper or export it as images.
 
-[Scarica l’ultima release](https://github.com/StefanoVe/mtg-proxy-builder/releases/latest) · [Tutte le versioni](https://github.com/StefanoVe/mtg-proxy-builder/releases)
+[Download the latest release](https://github.com/StefanoVe/mtg-proxy-builder/releases/latest) · [All versions](https://github.com/StefanoVe/mtg-proxy-builder/releases)
 
-![Editor con Lightning Bolt selezionato, mazzo a sinistra e proprietà della carta a destra](docs/screenshots/editor.jpg)
+![Editor with Lightning Bolt selected, deck on the left and card properties on the right](docs/screenshots/editor.jpg)
 
-## Download e installazione
+## Download and installation
 
-Scarica l’installer adatto al tuo computer dalla [pagina delle release](https://github.com/StefanoVe/mtg-proxy-builder/releases/latest).
+Download the installer for your computer from the [releases page](https://github.com/StefanoVe/mtg-proxy-builder/releases/latest).
 
-| Sistema | File da scaricare |
+| System | File to download |
 | --- | --- |
-| macOS con Apple Silicon (serie M) | `-arm64.dmg` |
-| macOS con processore Intel | `-x64.dmg` |
-| Windows a 64 bit | `-x64.exe` |
+| macOS with Apple Silicon (M series) | `-arm64.dmg` |
+| macOS with an Intel processor | `-x64.dmg` |
+| Windows 64-bit | `-x64.exe` |
 
-Gli installer non sono firmati né notarizzati, quindi al primo avvio il sistema può mostrare un avviso.
+The installers are neither signed nor notarized, so the system may show a warning on first launch.
 
-- **macOS:** apri il DMG e trascina l’app in Applicazioni. Se macOS blocca l’apertura, clicca con il tasto destro sull’app, scegli **Apri** e conferma.
-- **Windows:** avvia l’installer. Se compare SmartScreen, scegli **Ulteriori informazioni** e poi **Esegui comunque**.
+- **macOS:** open the DMG and drag the app to Applications. If macOS blocks it, right-click the app, choose **Open** and confirm.
+- **Windows:** run the installer. If SmartScreen appears, choose **More info** and then **Run anyway**.
 
-### Aggiornamenti
+### Updates
 
-Quando esce una nuova versione, l’app mostra un avviso con l’avanzamento del download. Cliccalo per aggiornare: l’app si chiude, si sostituisce con la nuova versione e si riapre da sola.
+When a new version is released, the app shows a notice with the download progress. Click it to update: the app closes, replaces itself with the new version and reopens on its own.
 
-## Come funziona
+## How it works
 
-La lingua (**Italiano** o **English**) si sceglie dalla barra superiore. Al primo avvio l’app usa quella del sistema, se disponibile. I progetti e le immagini scaricate restano sul tuo computer.
+The language (**Italiano** or **English**) is chosen from the top bar. On first launch the app uses the system language, if available. Your projects and downloaded images stay on your computer.
 
-1. **Importa il mazzo.** Cerca una carta su Scryfall oppure incolla una lista, con quantità, set e numero di collezione, per esempio `2 Lightning Bolt (2X2) 117`. Puoi cercare tra le carte già aggiunte e filtrarle per modificate o non modificate.
-2. **Scegli l’edizione.** Per ogni carta puoi sfogliare le stampe disponibili, con la loro cornice originale, e sceglierne una.
-3. **Personalizza.** Modifica nome, tipo, testo e costo di mana, oppure trascina un PNG, JPEG o WebP sull’anteprima per cambiare l’illustrazione. Ritaglio e zoom si regolano dalla scheda **Illustrazione**. Nel testo puoi usare simboli come `{T}`, `{W/U}` o `{U/P}`.
-4. **Rifinisci la cornice.** Da **Editor cornici** sposti e ridimensioni ogni elemento, con guide di allineamento, regoli colori, ombre e sfocature, e puoi nascondere elementi su certe carte, per esempio le Terre. Colori e riquadri di forza e costituzione, fedeltà e difesa sono personalizzabili. Puoi salvare preset o importare **Set di cornici** (sei PNG trasparenti, uno per colore) e applicarli a tutto il mazzo.
-5. **Controlla.** Tieni premuto il pulsante di confronto per vedere la carta originale. Annulla e ripeti sono sempre disponibili con ⌘Z / Ctrl+Z.
-6. **Modifica più carte insieme.** Seleziona più carte per applicare preset e cornici in blocco. Con la funzione di abbinamento puoi caricare molte illustrazioni, per esempio `Lightning Bolt.jpg`, e assegnarle alle carte dal nome.
-7. **Esporta** come PDF da stampare o come immagini.
+1. **Import the deck.** Search for a card on Scryfall or paste a list with quantities, set and collector number, for example `2 Lightning Bolt (2X2) 117`. You can search among the cards already added and filter them by edited or unedited.
+2. **Choose the printing.** For each card you can browse the available printings, with their original frame, and pick one.
+3. **Customize.** Edit name, type, text and mana cost, or drag a PNG, JPEG or WebP onto the preview to change the artwork. Crop and zoom are adjusted from the **Artwork** tab. In text you can use symbols such as `{T}`, `{W/U}` or `{U/P}`.
+4. **Refine the frame.** In the **Frame editor** you move and resize each element with alignment guides, adjust colors, shadows and blurs, and hide elements on certain cards, for example Lands. Colors and boxes for power and toughness, loyalty and defense are customizable. You can save presets or import **Frame sets** (six transparent PNGs, one per color) and apply them to the whole deck.
+5. **Check.** Hold the compare button to see the original card. Undo and redo are always available with ⌘Z / Ctrl+Z.
+6. **Edit several cards at once.** Select multiple cards to apply presets and frames in bulk. With the matching feature you can load many artworks, for example `Lightning Bolt.jpg`, and assign them to cards by name.
+7. **Export** as a PDF to print or as images.
 
-![Editor cornici con sezioni di personalizzazione e anteprima della carta](docs/screenshots/editor-cornici.jpg)
+![Frame editor with customization sections and card preview](docs/screenshots/editor-cornici.jpg)
 
-### Carte a due facce e layout speciali
+### Double-faced cards and special layouts
 
-Per le carte a due facce usa **Fronte** e **Retro** sotto l’anteprima: ogni faccia ha testo, illustrazione e cornice propri. Battaglie e carte split sono mostrate ed esportate in orizzontale e, nel PDF, ruotate per occupare lo spazio di una carta standard.
+For double-faced cards use **Front** and **Back** under the preview: each face has its own text, artwork and frame. Battles and split cards are shown and exported in landscape and, in the PDF, rotated to fit the space of a standard card.
 
-### Esportazione
+### Export
 
-![Anteprima del foglio di stampa PDF con segni di taglio e opzioni di esportazione](docs/screenshots/esportazione.jpg)
+![Print sheet PDF preview with cut marks and export options](docs/screenshots/esportazione.jpg)
 
-- **Foglio di stampa:** PDF in formato A4 o Letter, con segni di taglio opzionali. Stampa al **100%** per ottenere carte da 63 × 88 mm. Per le carte a due facce scegli il ribaltamento sul lato lungo.
-- **Carte singole:** un file ZIP con PNG o JPG, uno per faccia, con risoluzione e qualità a scelta.
-- **Abbondanza (bleed):** da 0 a 10 mm per lato, riempita con specchio dei bordi, sfocatura dell’immagine o un colore.
-- **Cosa esportare:** tutte le carte oppure solo quelle selezionate, con retro e copie configurabili, fino a 1500 copie per esportazione.
+- **Print sheet:** A4 or Letter PDF, with optional cut marks. Print at **100%** to get 63 × 88 mm cards. For double-faced cards, choose flipping on the long edge.
+- **Single cards:** a ZIP file with PNG or JPG, one per face, with resolution and quality of your choice.
 
-## Integrazione MCP (facoltativa)
+![Card images ZIP export dialog with format, resolution and bleed options](docs/screenshots/esportazione-zip.jpg)
 
-Questa sezione è per chi vuole usare l’app da assistenti AI compatibili con MCP, come Claude Desktop.
+- **Bleed:** 0 to 10 mm per side, filled with edge mirroring, image blur or a color.
+- **What to export:** all cards or only the selected ones, with configurable backs and copies, up to 1500 copies per export.
 
-MTG Proxy Builder include un server MCP locale su `stdio`. Il client avvia una seconda istanza senza finestra visibile. Il server usa la stessa libreria locale dell’editor e può funzionare con l’editor aperto.
+## MCP integration (optional)
 
-Nel client MCP aggiungi una configurazione come questa, usando il percorso assoluto dell’eseguibile installato.
+This section is for those who want to use the app from MCP-compatible AI assistants, such as Claude Desktop.
+
+MTG Proxy Builder includes a local MCP server over `stdio`. The client starts a second instance with no visible window. The server uses the same local library as the editor and can run while the editor is open.
+
+In the MCP client, add a configuration like this, using the absolute path of the installed executable.
 
 ```json
 {
@@ -71,43 +74,43 @@ Nel client MCP aggiungi una configurazione come questa, usando il percorso assol
 }
 ```
 
-Su Windows imposta `command` sul percorso di `MTG Proxy Builder.exe`, con i backslash raddoppiati nel JSON. Per avviare il server dal repository, esegui `npm ci` e `npm run build`, poi usa `npm` come comando e `["--prefix", "/percorso/assoluto/mtg-proxy-builder", "--silent", "run", "mcp"]` come argomenti.
+On Windows, set `command` to the path of `MTG Proxy Builder.exe`, with backslashes doubled in the JSON. To start the server from the repository, run `npm ci` and `npm run build`, then use `npm` as the command and `["--prefix", "/absolute/path/to/mtg-proxy-builder", "--silent", "run", "mcp"]` as the arguments.
 
-| Strumenti | Operazioni |
+| Tools | Operations |
 | --- | --- |
-| `describe_model`, `get_schema`, `list_fonts`, `list_symbols` | Spiegano come modificare i progetti: regole delle patch, chiavi ammesse, tipi di cornice, zone, valori predefiniti, JSON Schema, font di sistema e simboli. Conviene partire da `describe_model`. |
-| `list_projects`, `get_project`, `create_project`, `duplicate_project`, `replace_project`, `delete_project` | Gestiscono la libreria: elenco, lettura, creazione, copia, sovrascrittura e cancellazione dei progetti. |
-| `update_project` | Modifica con una merge patch il nome, la cornice condivisa, lo stile per le carte originali modificate, la base Full art e le impostazioni dei modelli. |
-| `list_cards`, `get_card` | Elencano le carte con filtro per testo o stato di modifica e leggono una carta, anche con la cornice del progetto già applicata. |
-| `add_cards`, `add_card`, `add_custom_card`, `change_printing`, `move_card`, `remove_cards` | Aggiungono carte da una lista, da un'edizione Scryfall o in bianco, cambiano edizione, riordinano e rimuovono. |
-| `update_cards`, `reset_card`, `copy_card_style` | Modificano più carte con la stessa patch (testi, copie, illustrazione, ritaglio, cornice, zone, elementi nascosti, stili del testo, forza e costituzione, divisori, specchio della cornice), ripristinano il fronte o il retro e copiano lo stile da una carta ad altre. |
-| `save_preset`, `delete_preset`, `save_frame_set`, `delete_frame_set` | Creano, aggiornano ed eliminano preset di cornice e set di cornici. |
-| `search_cards`, `list_printings`, `get_printing` | Cercano carte, edizioni e dettagli su Scryfall. |
-| `parse_decklist`, `import_decklist` | Controllano le righe offline o importano la lista da Scryfall in un nuovo progetto. Usa `allowPartial: true` per salvare le righe riuscite anche in presenza di errori. |
-| `import_image`, `import_image_data`, `apply_artwork_folder`, `list_assets`, `get_asset` | Importano immagini da file o base64, assegnano a una cartella di illustrazioni o cornici le carte con lo stesso nome, elencano e mostrano le immagini usate da un progetto. |
-| `render_card` | Restituisce l'immagine PNG di una faccia, disegnata come verrà stampata, per controllare le modifiche. |
-| `save_project_copy` | Salva un progetto completo con un nuovo ID. |
-| `export_pdf`, `export_cards` | Esportano un progetto salvato in PDF A4 o Letter oppure in uno ZIP con PNG o JPG, anche solo per le carte indicate in `cardIds`. Indica un nuovo percorso assoluto in una cartella esistente. |
+| `describe_model`, `get_schema`, `list_fonts`, `list_symbols` | Explain how to edit projects: patch rules, allowed keys, frame types, zones, defaults, JSON Schema, system fonts and symbols. Start with `describe_model`. |
+| `list_projects`, `get_project`, `create_project`, `duplicate_project`, `replace_project`, `delete_project` | Manage the library: list, read, create, copy, overwrite and delete projects. |
+| `update_project` | Uses a merge patch to change the name, the shared frame, the style for edited original cards, the Full art base and the template settings. |
+| `list_cards`, `get_card` | List cards with a text or edit-state filter and read a card, optionally with the project frame already applied. |
+| `add_cards`, `add_card`, `add_custom_card`, `change_printing`, `move_card`, `remove_cards` | Add cards from a list, from a Scryfall printing or blank, change printing, reorder and remove. |
+| `update_cards`, `reset_card`, `copy_card_style` | Edit several cards with the same patch (texts, copies, artwork, crop, frame, zones, hidden elements, text styles, power and toughness, dividers, frame mirroring), restore the front or back, and copy the style from one card to others. |
+| `save_preset`, `delete_preset`, `save_frame_set`, `delete_frame_set` | Create, update and delete frame presets and frame sets. |
+| `search_cards`, `list_printings`, `get_printing` | Search cards, printings and details on Scryfall. |
+| `parse_decklist`, `import_decklist` | Check lines offline or import the list from Scryfall into a new project. Use `allowPartial: true` to save the successful lines even when there are errors. |
+| `import_image`, `import_image_data`, `apply_artwork_folder`, `list_assets`, `get_asset` | Import images from a file or base64, assign a folder of artworks or frames to the cards with the same name, and list and show the images used by a project. |
+| `render_card` | Returns the PNG image of a face, drawn as it will be printed, to check edits. |
+| `save_project_copy` | Saves a complete project with a new ID. |
+| `export_pdf`, `export_cards` | Export a saved project as an A4 or Letter PDF or as a ZIP with PNG or JPG, optionally only for the cards given in `cardIds`. Provide a new absolute path in an existing folder. |
 
-Le modifiche valgono sui file del progetto e sono controllate con lo stesso schema dell'editor. Le immagini indicate devono essere già state importate. L'editor tiene il progetto aperto in memoria e lo salva a ogni modifica: dopo una modifica via MCP riapri il progetto (cambia progetto e torna indietro, oppure riavvia l'editor) e non modificare lo stesso progetto da entrambe le parti contemporaneamente.
+Changes apply to the project files and are validated with the same schema as the editor. Referenced images must already have been imported. The editor keeps the project open in memory and saves it on every change: after an MCP edit, reopen the project (switch project and come back, or restart the editor) and do not edit the same project from both sides at the same time.
 
-I nuovi progetti compaiono nell’elenco quando l’editor torna in primo piano. Lo smoke test MCP si avvia con `npm run build && npm run test:mcp`.
+New projects appear in the list when the editor returns to the foreground. The MCP smoke test is run with `npm run build && npm run test:mcp`.
 
-## Per sviluppatori
+## For developers
 
-Con Node.js 24:
+With Node.js 24:
 
 ```sh
 npm ci
 npm run dev
 ```
 
-- `npm test` verifica parsing, abbinamenti, immagini e impaginazione.
-- `npm run build && npm run test:desktop` prova l’editor Electron con un catalogo di test, esporta un PDF e uno ZIP e riapre il progetto offline.
-- `npm run dist:mac` genera i DMG per Apple Silicon e Intel su macOS. `npm run dist:win` genera l’installer NSIS x64 su Windows.
+- `npm test` checks parsing, matching, images and layout.
+- `npm run build && npm run test:desktop` exercises the Electron editor with a test catalog, exports a PDF and a ZIP, and reopens the project offline.
+- `npm run dist:mac` builds the DMGs for Apple Silicon and Intel on macOS. `npm run dist:win` builds the x64 NSIS installer on Windows.
 
-Il workflow [Desktop builds and releases](.github/workflows/desktop.yml) prova i pacchetti per tutte e tre le piattaforme sulle pull request e sui push a `main`. Dopo ogni push riuscito su `main`, pubblica i tre installer in un’unica release con un tag nel formato `v<versione>-build.<numero>`. Puoi anche avviare manualmente la build dalla scheda Actions.
+The [Desktop builds and releases](.github/workflows/desktop.yml) workflow tests the packages for all three platforms on pull requests and on pushes to `main`. After every successful push to `main`, it publishes the three installers in a single release tagged `v<version>-build.<number>`. You can also start the build manually from the Actions tab.
 
-## Crediti
+## Credits
 
-Le immagini di catalogo e i simboli provengono da Scryfall. Magic: The Gathering e i suoi simboli appartengono a Wizards of the Coast. [Catalogo dei simboli](https://api.scryfall.com/symbology)
+Catalog images and symbols come from Scryfall. Magic: The Gathering and its symbols belong to Wizards of the Coast. [Symbol catalog](https://api.scryfall.com/symbology)
