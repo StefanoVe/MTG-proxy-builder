@@ -359,7 +359,7 @@ export async function compose(canvas: HTMLCanvasElement, card: Card, back = fals
     useStatsImages && style.boxAsset ? statsImage(style.boxAsset, style.transparentColor) : undefined,
     useStatsImages && style.dividerAsset && !card.fields.loyalty && !card.fields.defense ? statsImage(style.dividerAsset, style.transparentColor) : undefined,
     !actualPrinting && !back ? Promise.all((appearance?.decorations ?? []).filter(layer =>
-      layer.opacity > 0 && !hiddenByCondition(layer.hideWhen, card.fields)).map(async decoration => ({
+      layer.opacity > 0 && !hidden.has('decorations') && !hiddenByCondition(layer.hideWhen, card.fields)).map(async decoration => ({
       decoration,
       image: await (decoration.source.kind === 'motif' ? loadMotif(decoration.source.motif) : loadImage(decoration.source.asset))
     }))) : []

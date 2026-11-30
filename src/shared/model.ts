@@ -160,7 +160,7 @@ const cardSideSchema = z.object({
   fields: cardDataSchema.pick({ name: true, mana: true, type: true, rules: true, artist: true, power: true, toughness: true, loyalty: true, defense: true }),
   art: assetId.optional(),
   zoneOverrides: zonesSchema.partial().optional(),
-  hiddenZones: z.array(z.enum(['art', 'title', 'type', 'rules', 'stats', 'artist'])).optional(),
+  hiddenZones: z.array(z.enum(['art', 'title', 'type', 'rules', 'stats', 'artist', 'decorations'])).optional(),
   /** When true the side keeps its own frame even if the project defines a shared frame. */
   frameOverride: z.boolean().optional(),
   /** Per-card maximum text size, layered over the frame's text styles. */

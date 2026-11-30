@@ -24,8 +24,9 @@ import './inspector.css';
 
 export const zoneLabels: Record<keyof Zones, MessageKey> = { art: 'art', title: 'header', type: 'type', rules: 'text', stats: 'stats', artist: 'elementSignature' };
 export type FrameElement = keyof Zones | FrameTextArea;
-const visibleSectionLabels: Record<keyof Zones | 'artist', MessageKey> = {
-  art: 'sectionArt', title: 'sectionName', type: 'sectionType', rules: 'sectionText', stats: 'sectionStats', artist: 'sectionArtist'
+const visibleSectionLabels: Record<keyof Zones | 'artist' | 'decorations', MessageKey> = {
+  art: 'sectionArt', title: 'sectionName', type: 'sectionType', rules: 'sectionText', stats: 'sectionStats', artist: 'sectionArtist',
+  decorations: 'decorations'
 };
 const elementLabels: Record<FrameTextArea, MessageKey> = {
   title: 'sectionName', type: 'sectionType', rules: 'sectionText', stats: 'sectionStats', artist: 'elementSignature'
@@ -504,7 +505,8 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
 
             {!original && <section className="tweak-block">
               <h4 className="tweak-heading">{t('visibleSections')}</h4>
-              {(Object.keys(visibleSectionLabels) as Array<keyof typeof visibleSectionLabels>).map(key => <label className="check" key={key}>
+              {(Object.keys(visibleSectionLabels) as Array<keyof typeof visibleSectionLabels>)
+                .filter(key => key !== 'decorations' || appearance?.decorations?.length || card.hiddenZones?.includes(key)).map(key => <label className="check" key={key}>
                 <input type="checkbox" checked={!card.hiddenZones?.includes(key)} onChange={event => update({
                   hiddenZones: event.target.checked ? (card.hiddenZones ?? []).filter(item => item !== key) : [...(card.hiddenZones ?? []), key]
                 })} />{t(visibleSectionLabels[key])}
