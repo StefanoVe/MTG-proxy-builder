@@ -223,6 +223,10 @@ test('split, aftermath and flip', () => {
   assert.equal(aftermath.pack, 'Aftermath');
   assert.equal(aftermath.layout, 'aftermath');
   check(aftermath);
+  const twoColors = selectRecipe(card({ mana: '{R} // {U}', colors: ['R', 'U'], type: 'Sorcery', rules: 'Aftermath', power: '', toughness: '' },
+    { layout: 'aftermath', faces: [{ typeLine: 'Sorcery', colors: ['R'] }, { typeLine: 'Sorcery - Aftermath', colors: ['U'] }] }), catalog);
+  assert.ok(twoColors.layers.some((layer) => layer.file.includes('/r.') && layer.masks?.[0].includes('top')));
+  assert.ok(twoColors.layers.some((layer) => layer.file.includes('/u.') && layer.masks?.[0].includes('bottom')));
   const flip = selectRecipe(card({}, { layout: 'flip' }), catalog);
   assert.equal(flip.pack, 'Flip');
   assert.equal(flip.layout, 'flip');
@@ -547,6 +551,11 @@ test('an engine preset replaces the look of the printing and keeps layout-driven
   assert.equal(presetApplies(modern, 'retro', catalog), true);
   assert.equal(presetApplies(walker, 'borderless', catalog), false);
   assert.equal(presetApplies(card({}, { layout: 'split' }), 'etched', catalog), false);
+  const transform = card({}, { layout: 'transform' });
+  assert.equal(presetApplies(transform, 'etched', catalog), false);
+  assert.equal(presetApplies(transform, '2003', catalog), true);
+  const leveler = selectRecipe({ ...card({ rules: 'Whenever you level up, draw a card.' }, {}) }, catalog);
+  assert.notEqual(leveler.layout, 'leveler');
 });
 
 test('classic and modern override the frame of a catalog printing', () => {

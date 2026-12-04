@@ -234,7 +234,9 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
   const presetInput = card.source.editable ? recipeInput(renderedCard) : undefined;
   const fitting = enginePresets.filter(preset => !catalog || !presetInput || presetApplies(presetInput, preset, catalog)
     || (card.frame.kind === 'engine-preset' && card.frame.preset === preset));
-  const offeredPresets = showAllPresets ? enginePresets : fitting;
+  // Split and aftermath frames are fixed by the layout: Normal, Classic and the presets would change nothing.
+  const fixedLayout = !!card.source.editable && ['split', 'aftermath'].includes(card.source.printing?.layout ?? '');
+  const offeredPresets = fixedLayout ? [] : showAllPresets ? enginePresets : fitting;
   const pickerChoices = frameChoices(project, { printing: !!card.source.printingId, custom: card.frame.kind === 'custom', enginePresets: offeredPresets });
   const pickerValue: FrameChoice = renderedCard.frame.kind === 'color-set'
     ? { kind: 'color-set', id: renderedCard.frame.set.id } : frameChoiceOf(card.frame);
@@ -444,7 +446,8 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
 
         {ownChecked && <>
           <FramePicker compact label={t('frame')} project={project} sample={renderedCard} choices={pickerChoices} value={pickerValue} custom={custom} onChange={chooseFrame}
-            footer={fitting.length < enginePresets.length && <label className="check"><input type="checkbox" checked={showAllPresets} onChange={event => setShowAllPresets(event.target.checked)} />{t('showAllPresets')}</label>} />
+            choiceDisabled={choice => fixedLayout && (choice.kind === 'modern' || choice.kind === 'classic' || choice.kind === 'engine-preset')}
+            footer={fixedLayout ? <p className="muted">{t('frameFixedLayout')}</p> : fitting.length < enginePresets.length && <label className="check"><input type="checkbox" checked={showAllPresets} onChange={event => setShowAllPresets(event.target.checked)} />{t('showAllPresets')}</label>} />
           {colorSet && <p className="muted">{t('frameApplied', { colors: colorsForFrame(cardFrameColors(renderedCard), colorSet.mix).map(color => t(frameColorNames[color])).join(' / ') })}</p>}
         </>}
         {(colorSet || renderedCard.frame.kind === 'custom') && <>

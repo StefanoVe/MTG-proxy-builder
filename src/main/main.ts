@@ -87,7 +87,7 @@ handle('fonts:list', z.tuple([]), listSystemFonts);
 const backfilling = new Set<string>();
 /** Adds the printing metadata to cards saved before the original frame was rebuilt, without blocking the open. */
 function scheduleBackfill(project: Project) {
-  if (backfilling.has(project.id) || !project.cards.some(card => card.source.printingId && !card.source.printing)) return;
+  if (backfilling.has(project.id) || !project.cards.some(card => card.source.printingId && (!card.source.printing || card.source.printing.promoTypes === undefined))) return;
   backfilling.add(project.id);
   void (async () => {
     try {

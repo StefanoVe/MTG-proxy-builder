@@ -35,9 +35,7 @@ export function Select({ children, value, onChange, disabled, className, title, 
       const above = rect.top;
       const height = Math.max(0, Math.min(220, Math.max(below, above) - 8));
       const opensAbove = below < 150 && above > below;
-      const dialog = trigger.current?.closest('dialog');
-      const dialogRect = dialog?.getBoundingClientRect();
-      setPosition({ top: (opensAbove ? rect.top : rect.bottom) - (dialogRect?.top ?? 0) + (dialog ? dialog.scrollTop - dialog.clientTop : window.scrollY), left: rect.left - (dialogRect?.left ?? 0) + (dialog ? dialog.scrollLeft - dialog.clientLeft : window.scrollX), width: rect.width, maxHeight: height, above: opensAbove });
+      setPosition({ top: opensAbove ? rect.top : rect.bottom, left: rect.left, width: rect.width, maxHeight: height, above: opensAbove });
     };
     const dismiss = (event: MouseEvent) => {
       if (!trigger.current?.contains(event.target as Node) && !menu.current?.contains(event.target as Node)) setOpen(false);
@@ -48,6 +46,7 @@ export function Select({ children, value, onChange, disabled, className, title, 
     document.addEventListener('mousedown', dismiss);
     return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); document.removeEventListener('mousedown', dismiss); };
   }, [open]);
+  useEffect(() => { if (open) menu.current?.showPopover(); }, [open]);
   useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
   useEffect(() => { if (open) menu.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }); }, [active, open]);
   function show() { setActive(Math.max(0, options.findIndex(option => option.value === String(value)))); setOpen(true); }
@@ -81,7 +80,7 @@ export function Select({ children, value, onChange, disabled, className, title, 
         else if (open && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); choose(active); }
         else if (open && event.key === 'Tab') setOpen(false);
       }}><span>{selected && optionLabel(selected)}</span><span aria-hidden="true" className="select-arrow">▾</span></button>
-    {open && createPortal(<Dropdown ref={menu} id={id} className="select-menu" role="listbox" aria-label={ariaLabel} style={{ top: position.top, left: position.left, width: position.width, maxHeight: position.maxHeight, transform: position.above ? 'translateY(-100%)' : undefined }}>
+    {open && createPortal(<Dropdown ref={menu} id={id} popover="manual" className="select-menu" role="listbox" aria-label={ariaLabel} style={{ top: position.top, left: position.left, width: position.width, maxHeight: position.maxHeight, transform: position.above ? 'translateY(-100%)' : undefined }}>
       {options.map((option, index) => <div key={`${option.value}-${index}`}>
         {option.group && (index === 0 || options[index - 1].group !== option.group) && <div className="select-group">{option.group}</div>}
         <button id={`${id}-option-${index}`} type="button" role="option" tabIndex={-1} aria-selected={option.value === String(value)} disabled={option.disabled} data-active={index === active} data-value={option.value} onMouseMove={() => setActive(index)} onClick={() => choose(index)}>{optionLabel(option)}</button>

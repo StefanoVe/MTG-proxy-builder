@@ -234,3 +234,53 @@ export function drawBottomInfo(
   else drawCentered(ctx, W, H, info, style);
   ctx.restore();
 }
+
+type Slot = { zone: { x: number; y: number; w: number; h: number }; align: 'left' | 'center' | 'right'; size: number; family: string };
+
+/** Where the frame prints the credit, as a zone in percent: the starting point when the user moves or restyles it. */
+export function artistSlot(style: BottomInfoStyle, future = false): Slot | undefined {
+  switch (style) {
+    case 'm15': return { zone: { x: 6.47, y: 95.4, w: 50, h: 2.2 }, align: 'left', size: 0.0171, family: 'gothammedium' };
+    case 'eighth': return future
+      ? { zone: { x: 23.8, y: 90.4, w: 50, h: 2.5 }, align: 'right', size: 0.0248, family: 'matrixb' }
+      : { zone: { x: 7.46, y: 92.3, w: 50, h: 2.5 }, align: 'left', size: 0.0248, family: 'matrixb' };
+    case 'seventh': return { zone: { x: 10, y: 90.86, w: 80, h: 2.67 }, align: 'center', size: 0.0267, family: 'mplantin' };
+    case 'old': return { zone: { x: 10, y: 89.14, w: 80, h: 2.67 }, align: 'center', size: 0.0267, family: 'mplantin' };
+    default: return undefined;
+  }
+}
+
+/**
+ * Draws the artist credit alone in a zone the user placed, in the style of the frame. `zone` is in pixels of the
+ * canvas; `turn` is the quarter turn (degrees, clockwise) the canvas gets afterwards, so the text is drawn against it.
+ */
+export function drawArtistInZone(
+  ctx: CanvasRenderingContext2D,
+  style: BottomInfoStyle,
+  future: boolean,
+  text: string,
+  zone: { x: number; y: number; w: number; h: number },
+  options: { color: Color; align?: 'left' | 'center' | 'right'; size?: number; turn?: 90 | -90 },
+): void {
+  const slot = artistSlot(style, future);
+  const credit = text.trim();
+  if (!slot || !credit) return;
+  const W = ctx.canvas.width, H = ctx.canvas.height;
+  const boxW = options.turn ? zone.h : zone.w;
+  const pen: Pen = style === 'm15' ? { color: options.color, outline: 0.003 }
+    : style === 'eighth' ? { color: options.color, shadow: future ? [0.0007, 0.0005] : undefined } : { color: options.color, shadow: [0.0021, 0.0015] };
+  const label = style === 'seventh' ? 'Illus. ' : style === 'old' ? 'Illus: ' : '';
+  const line = label + credit;
+  const align = options.align ?? slot.align;
+  let size = options.size ?? slot.size * H;
+  ctx.save();
+  ctx.translate(zone.x + zone.w / 2, zone.y + zone.h / 2);
+  if (options.turn) ctx.rotate(options.turn * Math.PI / 180);
+  ctx.font = fontValue(slot.family, size);
+  ctx.letterSpacing = '0px';
+  const width = ctx.measureText(line).width;
+  if (width > boxW) size = Math.max(6, size * boxW / width);
+  const x = align === 'left' ? -boxW / 2 : align === 'right' ? boxW / 2 : 0;
+  show(ctx, line, x, 0.35 * size, fontValue(slot.family, size), pen, W, H, align);
+  ctx.restore();
+}

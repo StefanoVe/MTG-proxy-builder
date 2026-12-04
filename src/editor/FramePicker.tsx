@@ -132,7 +132,7 @@ export function FrameThumbnail({ card, label = '', icon }: { card?: Card; label?
   </span>;
 }
 
-export function FramePicker({ label, project, sample, choices, value, custom, disabled = false, compact = false, onChange, footer }: {
+export function FramePicker({ label, project, sample, choices, value, custom, disabled = false, choiceDisabled, compact = false, onChange, footer }: {
   label: string;
   project: Project;
   /** Card used to render the thumbnails. */
@@ -141,6 +141,8 @@ export function FramePicker({ label, project, sample, choices, value, custom, di
   value?: FrameChoice;
   custom?: CustomFrame;
   disabled?: boolean;
+  /** Disables single tiles, e.g. frames a card layout cannot take. */
+  choiceDisabled?: (choice: FrameChoice) => boolean;
   /** Smaller tiles without descriptions, for side panels. */
   compact?: boolean;
   onChange: (choice: FrameChoice) => void;
@@ -192,7 +194,7 @@ export function FramePicker({ label, project, sample, choices, value, custom, di
         const checked = key === selectedKey;
         const { name, detail } = names(choice);
         const tabIndex = checked || (!selectedKey && index === 0) ? 0 : -1;
-        return <button type="button" role="radio" key={key} aria-checked={checked} tabIndex={tabIndex} disabled={disabled}
+        return <button type="button" role="radio" key={key} aria-checked={checked} tabIndex={tabIndex} disabled={disabled || choiceDisabled?.(choice)}
           className="frame-tile" title={detail ? `${name} · ${detail}` : name} onKeyDown={event => move(event, index)}
           onClick={() => onChange(choice.kind === 'modern' || choice.kind === 'classic' ? { ...choice, tone: checked && toneChoice ? toneChoice.tone : 'auto' } : choice)}>
           <FrameThumbnail card={previewCard(choice)} label={name} icon={choice.kind === 'per-card' ? 'card' : choice.kind === 'printing' ? 'edition' : undefined} />

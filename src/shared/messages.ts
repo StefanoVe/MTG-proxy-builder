@@ -423,7 +423,7 @@ const baseMessages = {
   manageFrameSets: ["Gestisci set di cornici", "Manage frame sets"],
   language: ["Lingua", "Language"],
   fullArt: ["Minimale", "Minimal"],
-  extendedArt: ["Basico", "Basic"],
+  extendedArt: ["Testo su arte", "Text over art"],
   white: ["Bianco", "White"],
   blue: ["Blu", "Blue"],
   black: ["Nero", "Black"],

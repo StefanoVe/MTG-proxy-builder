@@ -9,8 +9,10 @@ import type { FrameLayer, Recipe, TextBox } from '../../shared/reconstruction/ty
 import { pixels } from '../../shared/print.js';
 import { cardZones } from '../card-zones.js';
 import { manaIcons } from '../mana-icons.js';
-import { bottomInfoFonts, bottomInfoImages, drawBottomInfo } from './bottom-info.js';
+import { bottomInfoFonts, bottomInfoImages, drawArtistInZone, drawBottomInfo } from './bottom-info.js';
 import { ensureFonts } from './fonts.js';
+import { placeBox, turnOf, zoneToWork } from '../../shared/reconstruction/orientation.js';
+import type { Turn } from '../../shared/reconstruction/orientation.js';
 import { drawLayers } from './layers.js';
 import { drawLayoutUnderlay, drawSpecialLayout } from './layouts.js';
 import { cardRecipe, recipeFaces, recipeInput } from './recipe.js';
@@ -79,11 +81,11 @@ const zoneKeys: Array<['title' | 'type' | 'rules' | 'stats', string[]]> = [
 ];
 
 /** Applies the zone, size and alignment overrides of a card to a copy of the recipe text boxes. */
-function adjusted(recipe: Recipe, card: Card, scale: number): Recipe {
+function adjusted(recipe: Recipe, card: Card, scale: number, turn: Turn): Recipe {
   const text: Record<string, TextBox> = { ...recipe.text };
   for (const [zone, keys] of zoneKeys) {
     const rect = card.zoneOverrides?.[zone];
-    if (rect) for (const key of keys) if (text[key]) text[key] = { ...text[key], x: rect.x / 100, y: rect.y / 100, w: rect.w / 100, h: rect.h / 100 };
+    if (rect) for (const key of keys) if (text[key]) text[key] = placeBox(recipe, text[key], rect, turn);
   }
   for (const [area, keys] of sizeAreas) {
     const size = card.textStyleOverrides?.[area]?.size;
@@ -119,7 +121,7 @@ export async function reconstruct(ctx: CanvasRenderingContext2D, card: Card, dep
   if (rotate) { work.width = out.height; work.height = out.width; }
   const wctx = rotate ? work.getContext('2d')! : ctx;
   const { width, height } = work;
-  const result = await draw(wctx, work, recipe, card, deps);
+  const result = await draw(wctx, work, recipe, card, deps, turnOf(recipe, out.width > out.height));
   if (rotate) {
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, out.width, out.height);
@@ -183,12 +185,18 @@ function splitArt(image: HTMLImageElement): [HTMLImageElement, HTMLImageElement]
   return [whole, whole];
 }
 
-async function draw(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, base: Recipe, card: Card, deps: ReconstructDeps) {
+async function draw(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, base: Recipe, card: Card, deps: ReconstructDeps, turn: Turn) {
   const W = canvas.width, H = canvas.height;
   const hidden = new Set(card.hiddenZones ?? []);
   const scale = H / (W > H ? pixels.width : pixels.height);
-  const recipe = adjusted(base, card, scale);
-  const faces = recipeFaces(card);
+  const recipe = adjusted(base, card, scale, turn);
+  const faces = recipeFaces(card)?.map(face => ({
+    ...face,
+    ...(hidden.has('title') && { name: '', mana: '' }),
+    ...(hidden.has('type') && { type: '' }),
+    ...(hidden.has('rules') && { rules: '', flavor: '' }),
+    ...(hidden.has('stats') && { power: '', toughness: '' })
+  }));
   const full = recipeInput(card);
   const input = {
     ...full,
@@ -197,13 +205,15 @@ async function draw(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, ba
     ...(hidden.has('rules') && { rules: '', flavor: '' }),
     ...(hidden.has('stats') && { power: '', toughness: '', loyalty: '', defense: '' })
   };
+  // The credit sits in the bottom info block of each frame; once the user moves or restyles it, it is drawn on its own.
+  const placedArtist = !!(card.zoneOverrides?.artist || card.textAlignOverrides?.artist || card.textStyleOverrides?.artist);
   const printing = card.source.printing;
   const info = {
     collectorNumber: printing?.collectorNumber ?? card.source.number,
     rarity: printing?.rarity ?? card.source.details?.rarity ?? 'common',
     setCode: printing?.setCode ?? card.source.set,
     lang: printing?.lang ?? card.source.details?.lang ?? 'en',
-    artist: hidden.has('artist') ? '' : card.fields.artist,
+    artist: hidden.has('artist') || placedArtist ? '' : card.fields.artist,
     color: borderInk(card, recipe.bottomInfo),
     future: recipe.pack === 'FutureRegular'
   };
@@ -216,10 +226,10 @@ async function draw(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, ba
   const own = card.frame.kind === 'engine-preset' ? undefined : printing;
   const wholeArt = !!own && (own.fullArt || own.borderColor === 'borderless' || own.frameEffects.includes('extendedart'));
   const scanId = wholeArt && originalArt && !card.zoneOverrides?.art && !(card.frame.kind === 'printing' && card.frame.artZone) && !hidden.has('art') && W <= H
-    ? (printing?.side === 1 ? card.source.images.back : card.source.images.front) : undefined;
+    ? card.source.images.front : undefined;
   const symbolPath = recipe.setSymbol && info.setCode ? setSymbolPath(info.setCode, info.rarity) : '';
   const [, layers, art, icons, symbol, barDark, barLight, bottomImages, scan] = await Promise.all([
-    ensureFonts([...recipe.fonts, ...bottomInfoFonts(style)]),
+    ensureFonts([...recipe.fonts, ...(recipe.layout === 'saga' ? ['plantinsemibold'] : []), ...bottomInfoFonts(style)]),
     usableLayers(recipe.layers),
     artId && !hidden.has('art') ? attempt(deps.loadAsset(artId)) : undefined,
     manaIcons(input.mana, [input.rules, ...(faces ?? []).flatMap(face => [face.mana, face.rules])].join('\n')),
@@ -236,7 +246,7 @@ async function draw(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, ba
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, W, H);
   if (art || scan) {
-    const zone = cardZones(card).art;
+    const zone = zoneToWork(cardZones(card).art, turn);
     const place = (image: HTMLImageElement, dy: number) => deps.artwork(ctx, image, { x: zone.x / 100 * W, y: (zone.y / 100 + dy) * H, w: zone.w / 100 * W, h: zone.h / 100 * H }, card.crop);
     const { title, title2 } = recipe.text;
     if (art && recipe.layout === 'split' && title && title2) {
@@ -359,6 +369,12 @@ async function draw(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, ba
     put('defense', input.defense);
   }
   drawBottomInfo(ctx, style, info, new Map(bottomImages.filter((entry): entry is [string, HTMLImageElement] => !!entry[1])));
+  if (placedArtist && !hidden.has('artist')) {
+    const zone = zoneToWork(cardZones(card).artist, turn);
+    const size = card.textStyleOverrides?.artist?.size;
+    drawArtistInZone(ctx, style, recipe.pack === 'FutureRegular', card.fields.artist, { x: zone.x / 100 * W, y: zone.y / 100 * H, w: zone.w / 100 * W, h: zone.h / 100 * H },
+      { color: info.color, align: card.textAlignOverrides?.artist, size: size && size * scale, turn: turn === 'cw' ? -90 : turn === 'ccw' ? 90 : undefined });
+  }
   ctx.restore();
   return fits ? {} : { warning: 'textOverflow' as const };
 }

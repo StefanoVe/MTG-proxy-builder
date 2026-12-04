@@ -1,10 +1,13 @@
 import { selectRecipe } from '../../shared/reconstruction/select.js';
-import type { PackCatalog, Recipe, RecipeInput } from '../../shared/reconstruction/types.js';
+import type { PackCatalog, Recipe, RecipeInput, TextBox } from '../../shared/reconstruction/types.js';
 import type { FaceText } from '../../shared/reconstruction/layouts.js';
 import { parseFaceSections } from '../../shared/reconstruction/face-sections.js';
 import type { Card, Zones } from '../../shared/model.js';
 import { cardFrameColors } from '../card-colors.js';
+import { artistSlot } from './bottom-info.js';
 import { getCatalog } from './catalog.js';
+import { artToDisplay, boxToDisplay, zoneToDisplay } from '../../shared/reconstruction/orientation.js';
+import type { Turn } from '../../shared/reconstruction/orientation.js';
 
 type Color = RecipeInput['colors'][number];
 const colorKeys: Color[] = ['W', 'U', 'B', 'R', 'G'];
@@ -28,7 +31,8 @@ export function recipeInput(card: Card): RecipeInput {
   const face = printing?.faces[back ? 1 : 0];
   let colors = (face?.colorIndicator ?? face?.colors ?? card.source.colors).filter(color => colorKeys.includes(color));
   if (!colors.length) colors = cardFrameColors(card).filter((color): color is Color => colorKeys.includes(color as Color));
-  const { name, mana, type, rules, flavor, power, toughness, loyalty, defense, artist } = card.fields;
+  const { name, mana, type, rules, power, toughness, loyalty, defense, artist } = card.fields;
+  const flavor = card.showFlavor ? card.fields.flavor : '';
   return {
     faceMana: card.source.details?.faces.map(face => face.mana),
     printing, back, name, mana, type, rules, flavor, power, toughness, loyalty, defense, artist, colors,
@@ -47,10 +51,12 @@ export function recipeFaces(card: Card): FaceText[] | undefined {
   if (!twoFaceLayouts.includes(card.source.printing?.layout ?? '') || !faces || faces.length < 2) return undefined;
   const pick = ({ name, mana, type, rules, flavor, power, toughness }: FaceText): FaceText => ({ name, mana, type, rules, flavor, power, toughness });
   const base = [pick(faces[0]), pick(faces[1])];
+  if (!card.showFlavor) for (const face of base) face.flavor = '';
   const parsed = parseFaceSections(card.fields.rules, base);
   if (!parsed) return base;
   const { power, toughness, flavor } = card.fields;
-  parsed[0] = { ...parsed[0], power, toughness, flavor: flavor || parsed[0].flavor };
+  parsed[0] = { ...parsed[0], power, toughness, flavor: card.showFlavor ? flavor || parsed[0].flavor : '' };
+  for (const face of parsed.slice(1)) if (!card.showFlavor) face.flavor = '';
   return parsed;
 }
 
@@ -80,11 +86,8 @@ export function cardRecipe(card: Card): Recipe {
   return recipe;
 }
 
-const pct = (value: number) => +(value * 100).toFixed(2);
-const percent = (box: { x: number; y: number; w: number; h: number }) => ({ x: pct(box.x), y: pct(box.y), w: pct(box.w), h: pct(box.h) });
-
-/** Art, text and stats areas of a recipe as percentages, shaped like the zones of the other frames. */
-export function recipeZones(recipe: Recipe, defaults: Zones): Zones {
+/** Art, text and stats areas of a recipe as percentages of the displayed card, shaped like the zones of the other frames. */
+export function recipeZones(recipe: Recipe, defaults: Zones, turn: Turn): Zones {
   const { text } = recipe;
   const abilities = Object.entries(text).filter(([key]) => /^ability\d/.test(key)).map(([, box]) => box);
   const rules = text.rules ?? (abilities.length ? {
@@ -93,12 +96,15 @@ export function recipeZones(recipe: Recipe, defaults: Zones): Zones {
     h: Math.max(...abilities.map(box => box.y + box.h)) - Math.min(...abilities.map(box => box.y))
   } : undefined);
   const stats = text.pt ?? text.loyalty ?? text.defense;
+  const slot = artistSlot(recipe.bottomInfo, recipe.pack === 'FutureRegular');
+  const place = (box: TextBox | undefined, fallback: Zones['title']) => box ? round(boxToDisplay(recipe, box, turn)) : fallback;
   return {
-    art: percent(recipe.art),
-    title: text.title ? percent(text.title) : defaults.title,
-    type: text.type ? percent(text.type) : defaults.type,
-    rules: rules ? percent(rules) : defaults.rules,
-    stats: stats ? percent(stats) : defaults.stats,
-    artist: defaults.artist
+    art: round(artToDisplay(recipe.art, turn)),
+    title: place(text.title, defaults.title),
+    type: place(text.type, defaults.type),
+    rules: place(rules as TextBox | undefined, defaults.rules),
+    stats: place(stats, defaults.stats),
+    artist: slot ? round(zoneToDisplay(slot.zone, turn)) : defaults.artist
   };
 }
+const round = (rect: Zones['art']) => ({ x: +rect.x.toFixed(2), y: +rect.y.toFixed(2), w: +rect.w.toFixed(2), h: +rect.h.toFixed(2) });

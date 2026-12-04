@@ -254,7 +254,13 @@ function withPreset(input: RecipeInput): RecipeInput {
 /** Whether the preset can draw the card: layout-driven frames (planeswalker, split, saga, token...) do not follow the preset. */
 export function presetApplies(input: RecipeInput, preset: EnginePreset, catalog: PackCatalog): boolean {
   const spec = resolveSpec({ ...input, family: preset }, catalog);
-  return spec.layout === 'normal' && spec.special === 'none' && usable(catalog, spec.pack);
+  if (!(spec.layout === 'normal' && spec.special === 'none' && usable(catalog, spec.pack))) return false;
+  // Double-faced frames ignore most presets; offer only the ones that change the frame.
+  if (['transform', 'meld', 'modal_dfc'].includes(input.printing?.layout ?? '')) {
+    const base = resolveSpec({ ...input, family: undefined }, catalog);
+    return base.pack !== spec.pack || base.frames !== spec.frames;
+  }
+  return true;
 }
 
 function resolveSpec(raw: RecipeInput, catalog: PackCatalog): Spec {
@@ -298,7 +304,7 @@ function resolveSpec(raw: RecipeInput, catalog: PackCatalog): Spec {
     if (layoutName === 'adventure') return 'adventure';
     if (layoutName === 'modal_dfc') return 'modal';
     if (layoutName === 'transform' || layoutName === 'meld') return 'dfc';
-    if (layoutName === 'leveler' || /\bLevel up\b/.test(input.rules)) return 'leveler';
+    if (layoutName === 'leveler' || /^Level up\b/m.test(input.rules)) return 'leveler';
     if (layoutName === 'saga' || /\bSaga\b/.test(type)) return 'saga';
     if (layoutName === 'class' || /\bClass\b/.test(type)) return 'class';
     if (layoutName === 'case' || /\bCase\b/.test(type)) return 'case';
@@ -575,7 +581,8 @@ function halvesLayers(catalog: PackCatalog, spec: Spec, input: RecipeInput): Sta
     if (second) staged.push({ rank: 3, layer: { file: second.src, rightHalf: true } });
     return staged;
   }
-  const names: Array<[string, number]> = [['Bottom Half', 0], ['Top Half', 1]];
+  // Split cards put the first half at the bottom of the rotated frame; aftermath cards put it on top.
+  const names: Array<[string, number]> = spec.layout === 'aftermath' ? [['Top Half', 0], ['Bottom Half', 1]] : [['Bottom Half', 0], ['Top Half', 1]];
   for (const [maskName, index] of names) {
     const props = faceProps(index);
     const frame = findFrame(catalog, spec, packs, props.frame, 'Frame');

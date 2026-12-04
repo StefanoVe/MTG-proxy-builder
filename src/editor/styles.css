@@ -587,7 +587,7 @@ button, input:not([type="range"], [type="checkbox"]), select, textarea { border-
 .select-trigger { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-width: 0; border-color: var(--control-rule); background: #080808; text-align: left; font-weight: 400; }
 .select-trigger > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .select-arrow { flex: none; color: var(--muted); }
-.select-menu { position: absolute; z-index: 1000; overflow: auto; padding: 4px; border: 1px solid #555; border-radius: 5px; background: #111; box-shadow: 0 5px 16px #000a; }
+.select-menu { position: fixed; inset: auto; margin: 0; color: inherit; z-index: 1000; overflow: auto; padding: 4px; border: 1px solid #555; border-radius: 5px; background: #111; box-shadow: 0 5px 16px #000a; }
 .select-menu [role="option"] { display: block; width: 100%; min-height: 32px; padding: 5px 8px; border: 0; text-align: left; font-weight: 400; overflow-wrap: anywhere; }
 .select-menu [role="option"][data-active="true"], .select-menu [role="option"][aria-selected="true"] { background: #303030; }
 .select-group { padding: 7px 8px 3px; color: var(--muted); font-size: 12px; }

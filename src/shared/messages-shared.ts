@@ -15,6 +15,7 @@ export const sharedMessages = {
   frameKindSavedPng: ["Cornice PNG salvata", "Saved PNG frame"],
   frameKindPng: ["Cornice PNG", "PNG frame"],
   frameTone: ["Colore della cornice", "Frame color"],
+  frameFixedLayout: ["Le carte con due metà hanno una cornice fissa: Normale, Classica e i preset non si applicano.", "Cards with two halves have a fixed frame: Normal, Classic and the presets do not apply."],
   frameToneAuto: ["In base alla carta", "From the card"],
   frameToneMulti: ["Multicolore (oro)", "Multicolor (gold)"],
   frameToneArtifact: ["Artefatto", "Artifact"],
