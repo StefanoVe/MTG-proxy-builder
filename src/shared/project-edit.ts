@@ -30,7 +30,7 @@ const sideKeys = ['fields', 'art', 'zoneOverrides', 'hiddenZones', 'frameOverrid
 export const frontKeys = ['count', 'source', ...sideKeys];
 export const backKeys = sideKeys;
 export const sourceKeys = ['orientation', 'backOrientation', 'colors'];
-export const projectKeys = ['name', 'frame', 'printingEditTemplate', 'fullArtBase', 'templateAppearances'];
+export const projectKeys = ['name', 'frame', 'fullArtBase', 'templateAppearances'];
 
 function checkKeys(patch: Patch, allowed: string[], what: string) {
   const unknown = Object.keys(patch).filter(key => !allowed.includes(key));

@@ -10,13 +10,14 @@ const names: Record<PrintingStyle, MessageKey> = {
 };
 const pageSize = 24;
 
-export function FrameGallery({ editions, active, pending, hasArt, select }: {
-  editions: Printing[]; active?: string; pending: boolean; hasArt: boolean; select: (printing: Printing, keepArt: boolean) => void;
+export function FrameGallery({ editions: all, active, current, pending, hasArt, select }: {
+  editions: Printing[]; active?: string; current?: string; pending: boolean; hasArt: boolean; select: (printing: Printing, keepArt: boolean) => void;
 }) {
   const { t } = useI18n();
   const [style, setStyle] = useState<PrintingStyle | ''>('');
   const [page, setPage] = useState(0);
-  const [keepArt, setKeepArt] = useState(hasArt);
+  const [keepArt, setKeepArt] = useState(false);
+  const editions = all.filter(item => item.reconstructable !== false || item.id === active || item.id === current);
   const available = styles.filter(style => editions.some(item => (item.style ?? 'other') === style));
   const frames = style ? editions.filter(item => (item.style ?? 'other') === style) : editions;
   const visible = frames.slice(page * pageSize, (page + 1) * pageSize);

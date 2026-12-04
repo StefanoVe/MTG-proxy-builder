@@ -6,10 +6,12 @@ import { projectCards } from '../shared/templates.js';
 import { cardArchiveBatches } from './card-archive.js';
 import { encodeCardImage, imageFaces, imageGeometry, renderCardImage } from './card-images.js';
 import { createPdf } from './pdf.js';
+import { loadCatalog } from './reconstruction/catalog.js';
 
 let batches: ReturnType<typeof cardArchiveBatches> | undefined;
 
 async function renderExport(project: Project, request: ExportRequest) {
+  await loadCatalog();
   const all = projectCards(project);
   if (!all.length) throw new Error('Il progetto è vuoto.');
   const wanted = request.cardIds && new Set(request.cardIds);

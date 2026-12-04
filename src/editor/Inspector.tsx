@@ -6,11 +6,9 @@ import { cardFrameColors } from './card-colors.js';
 import { cardZones } from './card-zones.js';
 import { colorsForFrame } from '../shared/frame-colors.js';
 import { defaultFrameTextSizes, frameAppearance } from '../shared/templates.js';
-import type { TemplateFrame } from '../shared/templates.js';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { detectedArtZone } from './compose.js';
-import { cardArtZone, defaultCrop, frameColorNames, frameTextAreas, printingFields, templateNames } from '../shared/model.js';
+import { defaultCrop, frameColorNames, frameTextAreas, printingFields } from '../shared/model.js';
 import type { Asset, Card, FrameSet, FrameTextAlign, FrameTextArea, Preset, Project, Rect, TemplateAppearance, Zones } from '../shared/model.js';
 import { isCardModified } from '../shared/model.js';
 import { Icon } from './Icon.js';
@@ -192,11 +190,10 @@ export type InspectorProps = {
   pasteFrame?: () => void;
   mirror?: { value: string; suspended: boolean; options: { value: string; label: string }[]; change: (value: string) => void };
   fullArtBase?: TemplateAppearance;
-  printingEditFrame: TemplateFrame;
 };
 
 export function Inspector({ card, renderedCard, sharedFrame, projectFrame, project, update, resetCard, choosePrinting, zone, selectZone, tab, onTabChange,
-  savePreset, editCustomFrame, copyFrame, pasteFrame, mirror, printingEditFrame }: InspectorProps) {
+  savePreset, editCustomFrame, copyFrame, pasteFrame, mirror }: InspectorProps) {
   const { t } = useI18n();
   const baseId = useId();
   const [presetName, setPresetName] = useState('');
@@ -216,15 +213,14 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
   const custom = card.frame.kind === 'custom' ? card.frame : undefined;
   const colorSet = renderedCard.frame.kind === 'color-set' ? renderedCard.frame.set : undefined;
   const original = renderedCard.frame.kind === 'printing';
-  const printingTemplateName = t(templateNames[printingEditFrame.template]);
   const elementZone = zone === 'art' ? undefined : zone;
   const textArea = elementZone;
-  const layoutZone = original ? undefined : elementZone;
+  const layoutZone = elementZone;
   const sizeArea = elementZone && elementZone !== 'stats' ? elementZone : undefined;
   const mirrored = !!mirror?.value;
   const appearance = frameAppearance(renderedCard.frame);
-  const visibleFields = original && !mirrored ? printingFields(card.source) : card.fields;
-  const art = original ? !!card.art : !!(card.art ?? card.source.images.art);
+  const visibleFields = card.fields;
+  const art = !!(card.art ?? card.source.images.art);
 
   // Who decides the frame: the deck, a copied card, or this card alone.
   const deckChecked = sharedFrame && !mirrored;
@@ -269,12 +265,7 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
         fields.artist = value === base.name ? base.artist : base.name;
       }
     }
-    if (!mirrored && card.frame.kind === 'printing') {
-      update({ fields, frame: printingEditFrame });
-      if (original) selectZone(undefined);
-    } else {
-      update({ fields });
-    }
+    update({ fields });
   }
   function changeArtZone(rect: Rect) {
     update({ zoneOverrides: { ...card.zoneOverrides, art: rect } });
@@ -284,28 +275,14 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
     const overrides = { ...card.textAlignOverrides };
     if (align) overrides[area] = align;
     else delete overrides[area];
-    update({
-      textAlignOverrides: Object.keys(overrides).length ? overrides : undefined,
-      ...(original && align ? { frame: printingEditFrame } : {})
-    });
+    update({ textAlignOverrides: Object.keys(overrides).length ? overrides : undefined });
   }
 
   function setTextSize(area: FrameTextArea, size: number | undefined) {
     const overrides = { ...card.textStyleOverrides };
     if (size === undefined) delete overrides[area];
     else overrides[area] = { size };
-    update({
-      textStyleOverrides: Object.keys(overrides).length ? overrides : undefined,
-      ...(original ? { frame: printingEditFrame } : {})
-    });
-  }
-
-  async function toggleArtZone() {
-    if (zone === 'art') { selectZone(undefined); return; }
-    if (card.frame.kind !== 'printing') return;
-    const artZone = card.frame.artZone ?? await detectedArtZone(card);
-    if (artZone) update({ frame: { kind: 'printing', artZone } });
-    selectZone('art');
+    update({ textStyleOverrides: Object.keys(overrides).length ? overrides : undefined });
   }
 
   function selectTab(item: InspectorTab) {
@@ -376,7 +353,7 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
           <span><strong>{card.source.setName}</strong><small>{card.source.set.toUpperCase()} · {card.source.number}</small></span>
           <ToolButton icon="edition" label={t('printings')} onClick={choosePrinting} />
         </section>}
-        {original && !mirrored && <p className="muted">{t('printingEditHelp', { template: printingTemplateName })}</p>}
+        {original && !mirrored && <p className="muted">{t('printingEditHelp')}</p>}
         <label><FieldLabel icon="card">{t('name')}</FieldLabel><input value={visibleFields.name} maxLength={300} onChange={event => setField('name', event.target.value)} /></label>
         <label><FieldLabel icon="mana">{t('manaCost')}</FieldLabel><input value={visibleFields.mana} maxLength={100} placeholder="{1}{U}" onChange={event => setField('mana', event.target.value)} /></label>
         <div className="mana-tokens">
@@ -385,6 +362,7 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
         </div>
         <label><FieldLabel icon="type">{t('type')}</FieldLabel><input value={visibleFields.type} maxLength={300} placeholder={t('instant')} onChange={event => setField('type', event.target.value)} /></label>
         <label><FieldLabel icon="text">{t('cardText')}</FieldLabel><textarea value={visibleFields.rules} maxLength={12000} rows={6} onChange={event => setField('rules', event.target.value)} /></label>
+        <label><FieldLabel icon="text">{t('flavorText')}</FieldLabel><textarea value={visibleFields.flavor} maxLength={4000} rows={3} onChange={event => setField('flavor', event.target.value)} /></label>
         <label>{t('statsValues')}<Select value={statsKind} onChange={event => setStatsKind(event.target.value as StatsValueKind)}>
           <option value="pair">{t('inspectorValuesPair')}</option>
           <option value="loyalty">{t('loyalty')}</option>
@@ -421,7 +399,7 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
             </div>
           </details>
         </div>}
-        {!mirrored && !original && <>
+        {!mirrored && <>
           <SectionTitle icon="zone">{t('artArea')}</SectionTitle>
           <div className="inspector-actions">
             <ToolButton icon="zone" label={zone === 'art' ? t('hideArtArea') : t('showArtArea')} caption={zone === 'art' ? t('hideArea') : t('editArea')} pressed={zone === 'art'} onClick={() => selectZone(zone === 'art' ? undefined : 'art')} />
@@ -429,20 +407,6 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
           {zone === 'art' && <>
             <p className="muted">{t('dragGuideHelp')}</p>
             <ZoneFields rect={cardZones(renderedCard).art} update={changeArtZone} />
-          </>}
-        </>}
-        {!mirrored && original && card.art && <>
-          <ToolButton icon="zone" label={t('adjustArtArea')} caption={t('adjustArea')} pressed={zone === 'art'} onClick={() => void toggleArtZone()} />
-          {zone === 'art' && <>
-            <p className="muted">{t('resizeGuideHelp')}</p>
-            <ZoneFields rect={cardArtZone(card)} update={artZone => update({ frame: { kind: 'printing', artZone } })} />
-            <div className="inspector-actions">
-              <ToolButton icon="save" label={t('useArea')} onClick={() => {
-                update({ frame: { kind: 'printing', artZone: cardArtZone(card) } });
-                selectZone(undefined);
-              }} />
-              <ToolButton icon="detect" label={t('detectArea')} onClick={() => { update({ frame: { kind: 'printing' } }); selectZone(undefined); }} />
-            </div>
           </>}
         </>}
       </>}
@@ -503,7 +467,7 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
                 <button type="button" className="icon-label" onClick={() => update({ dividerOverrides: undefined })}><Icon name="reset" /><span>{t('resetDividers')}</span></button>}
             </section>}
 
-            {!original && <section className="tweak-block">
+            <section className="tweak-block">
               <h4 className="tweak-heading">{t('visibleSections')}</h4>
               {(Object.keys(visibleSectionLabels) as Array<keyof typeof visibleSectionLabels>)
                 .filter(key => key !== 'decorations' || appearance?.decorations?.length || card.hiddenZones?.includes(key)).map(key => <label className="check" key={key}>
@@ -511,7 +475,7 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
                   hiddenZones: event.target.checked ? (card.hiddenZones ?? []).filter(item => item !== key) : [...(card.hiddenZones ?? []), key]
                 })} />{t(visibleSectionLabels[key])}
               </label>)}
-            </section>}
+            </section>
 
             <div className="element-settings">
               <h4 className="tweak-heading">{t('elementLabel')}</h4>
@@ -532,15 +496,14 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
                 }}><Icon name="reset" /><span>{t('resetElementPosition')}</span></button>}
               </section>}
               {textArea && <section className="tweak-block">
-                <VisualChoice label={t('inspectorAlignment')} value={original ? '' : card.textAlignOverrides?.[textArea] ?? ''}
+                <VisualChoice label={t('inspectorAlignment')} value={card.textAlignOverrides?.[textArea] ?? ''}
                   options={[
                     { value: '', label: t('inheritFrameAlignment'), visual: <AlignVisual align="frame" /> },
                     { value: 'left', label: t('left'), visual: <AlignVisual align="left" /> },
                     { value: 'center', label: t('center'), visual: <AlignVisual align="center" /> },
                     { value: 'right', label: t('right'), visual: <AlignVisual align="right" /> }
                   ]}
-                  onChange={align => setTextAlign(textArea, align as FrameTextAlign | '')}
-                  help={original ? t('printingAlignmentHelp', { template: printingTemplateName }) : undefined} />
+                  onChange={align => setTextAlign(textArea, align as FrameTextAlign | '')} />
                 {sizeArea && <VisualChoice label={t('textMaxSize')} value={sizeOverride ?? ''} options={sizeOptions}
                   custom={sizeOverride !== undefined ? { min: 8, max: 96, unit: 'px' } : undefined}
                   onChange={size => setTextSize(sizeArea, size === '' ? undefined : clampInt(size, 8, 96))}

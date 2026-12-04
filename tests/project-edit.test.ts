@@ -102,3 +102,12 @@ test('asset references are collected and diffed', () => {
   assert.deepEqual(newAssetRefs(before, after), [other]);
   assert.deepEqual(newAssetRefs(after, after), []);
 });
+
+test('editing fields of a catalog card keeps its original frame', () => {
+  const base = createCard({ ...blankCard, name: 'Bolt', printingId: 'p', images: { front: image }, flavor: 'Zap.' });
+  assert.deepEqual(base.frame, { kind: 'printing' });
+  assert.equal(base.fields.flavor, 'Zap.');
+  const edited = patchCardSide(base, false, { fields: { rules: 'New text', flavor: 'Changed' }, textAlignOverrides: { rules: 'center' } });
+  assert.deepEqual(edited.frame, { kind: 'printing' });
+  assert.equal(edited.fields.flavor, 'Changed');
+});

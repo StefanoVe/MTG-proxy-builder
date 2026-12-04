@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Locale } from './i18n.js';
 import { manaFiles } from './mana-catalog.ts';
+import { printingMetaSchema } from './reconstruction/types.ts';
 import { manaColorKeys, manaTokens } from './mana.ts';
 
 export const assetId = z.string().regex(/^[a-f0-9]{64}$/);
@@ -32,10 +33,13 @@ export const cardDataSchema = z.object({
   layout: text, editable: z.boolean(), colors: printingColors,
   orientation: z.enum(['portrait', 'landscape']).optional(), backOrientation: z.enum(['portrait', 'landscape']).optional(),
   mana: text, type: text, rules: z.string().max(12000), artist: text,
+  flavor: z.string().max(4000).default(''),
   power: text, toughness: text, loyalty: text, defense: text,
   images: printingImages, faceNames: z.array(text).max(10),
   details: z.object({ printedName: text.optional(), rarity: text, lang: text, layeredArt: z.boolean().optional(), flavor: z.string().max(4000),
-    faces: z.array(faceDetails).max(10) }).optional()
+    faces: z.array(faceDetails).max(10) }).optional(),
+  /** Scryfall frame data used to rebuild the original frame; missing on projects saved before it existed. */
+  printing: printingMetaSchema.optional()
 });
 export const tones = ['auto', 'white', 'blue', 'black', 'red', 'green', 'multi', 'artifact', 'land'] as const;
 export const templateNames = { 'full-art': 'fullArt', 'extended-art': 'extendedArt' } as const;
@@ -157,7 +161,7 @@ const projectFrameSchema = z.discriminatedUnion('kind', [
 ]);
 
 const cardSideSchema = z.object({
-  fields: cardDataSchema.pick({ name: true, mana: true, type: true, rules: true, artist: true, power: true, toughness: true, loyalty: true, defense: true }),
+  fields: cardDataSchema.pick({ name: true, mana: true, type: true, rules: true, flavor: true, artist: true, power: true, toughness: true, loyalty: true, defense: true }),
   art: assetId.optional(),
   zoneOverrides: zonesSchema.partial().optional(),
   hiddenZones: z.array(z.enum(['art', 'title', 'type', 'rules', 'stats', 'artist', 'decorations'])).optional(),
@@ -210,6 +214,8 @@ export type PrintingStyle = typeof styles[number];
 export type Printing = {
   id: string; name: string; set: string; setName: string; number: string; lang: string;
   style?: PrintingStyle; thumbnail?: string;
+  /** False when the renderer cannot rebuild this printing's frame faithfully. */
+  reconstructable?: boolean;
 };
 export type PrintSettings = { paper: 'A4' | 'Letter'; cut: boolean; backs: boolean; bleed?: 'none' | 'mpc' | 'custom'; customMm?: number; fill?: 'mirror' | 'solid' | 'ambient'; color?: string };
 export type ProxyAPI = {
@@ -220,6 +226,8 @@ export type ProxyAPI = {
   installUpdate(): Promise<boolean>;
   onUpdateProgress(listener: (fraction: number) => void): () => void;
   onProjectsChanged(listener: (ids: string[]) => void): () => void;
+  /** Printing metadata fetched in the background for cards saved before the original frame was rebuilt. */
+  onPrintingPatches(listener: (projectId: string, patches: Array<[string, Pick<CardData, 'printing' | 'flavor'>]>) => void): () => void;
   fonts(): Promise<string[]>;
   projects(): Promise<Array<Pick<Project, 'id' | 'name'>>>;
   open(id: string): Promise<Project>;
@@ -242,13 +250,14 @@ export type ProxyAPI = {
 export const defaultCrop = { x: 0, y: 0, zoom: 1 };
 export const blankCard: CardData = {
   printingId: '', oracleId: '', name: 'Carta senza titolo', set: '', setName: '', number: '',
-  layout: 'normal', editable: true, colors: [], mana: '', type: '', rules: '', artist: '',
+  layout: 'normal', editable: true, colors: [], mana: '', type: '', rules: '', flavor: '', artist: '',
   power: '', toughness: '', loyalty: '', defense: '', images: {}, faceNames: []
 };
 
 export function printingFields(source: CardData): Card['fields'] {
   const { name, mana, type, rules, artist, power, toughness, loyalty, defense } = source;
-  return { name: source.details?.printedName ?? name, mana, type, rules, artist, power, toughness, loyalty, defense };
+  const flavor = source.flavor || (source.details?.faces.length ? source.details.faces[0]?.flavor : source.details?.flavor) || '';
+  return { name: source.details?.printedName ?? name, mana, type, rules, flavor, artist, power, toughness, loyalty, defense };
 }
 
 function defaultSide(source: CardData): Pick<Card, 'fields' | 'frame' | 'crop'> {
@@ -268,11 +277,12 @@ export function cardSide(card: Card, back: boolean): Card {
   const face = card.source.details?.faces[1];
   const source = { ...card.source, name: face?.name ?? card.source.faceNames[1] ?? card.source.name,
     ...(face ? { colors: face.colors ?? manaColorKeys(manaTokens(face.mana)),
-      mana: face.mana, type: face.type, rules: face.rules, artist: face.artist, power: face.power,
+      mana: face.mana, type: face.type, rules: face.rules, flavor: face.flavor, artist: face.artist, power: face.power,
       toughness: face.toughness, loyalty: face.loyalty, defense: face.defense } : {}),
     editable: true, orientation: card.source.backOrientation ?? (/\b(battle|battaglia)\b/i.test(face?.type ?? '') ? 'landscape' as const : 'portrait' as const),
     backOrientation: undefined, images: { front: card.source.images.back, art: card.source.images.backArt },
-    details: card.source.details ? { ...card.source.details, printedName: face?.name, faces: [] } : undefined };
+    details: card.source.details ? { ...card.source.details, printedName: face?.name, faces: [] } : undefined,
+    printing: card.source.printing ? { ...card.source.printing, side: 1 } : undefined };
   return { id: card.id, count: card.count, source, ...defaultSide(source), ...card.backSide };
 }
 
@@ -346,8 +356,4 @@ export function createProject(name = 'Mazzo senza titolo'): Project {
 
 export function assetURL(id: string): string {
   return `proxy-asset://images/${id}`;
-}
-
-export function cardArtZone(card: Card) {
-  return card.frame.kind === 'printing' ? card.frame.artZone ?? defaultZones.art : defaultZones.art;
 }

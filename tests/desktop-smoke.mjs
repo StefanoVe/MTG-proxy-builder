@@ -279,48 +279,24 @@ try {
   };
   assert.equal(await alignGroup().count(), 0);
   await frameTab.click();
-  assert.equal(await frameIs('Originale (scansione)'), true);
+  assert.equal(await frameIs('Frame originale'), true);
+  // Editing a printing never changes its frame: the text is drawn on the rebuilt original frame.
   await pressElement('Testo');
-  await inspector.getByText('Se cambi l’allineamento del testo, l’editor applica il template Full art.').waitFor();
-  assert.equal(await zoneX.count(), 0);
   await chooseAlign('Destra');
-  assert.equal(await frameIs('Full art'), true);
-  assert.equal(await elementToggle('Testo').getAttribute('aria-pressed'), 'true');
+  assert.equal(await frameIs('Frame originale'), true);
   assert.equal(await alignIs('Destra'), true);
-  await openExactValues();
-  await zoneX.waitFor();
   await chooseAlign('Come nella cornice');
-  await chooseFrame('Originale (scansione)');
-  await openDeckSettings();
-  const firstEditFrame = deckSettings().getByLabel('Stile per le carte originali modificate');
-  await deckSettings().getByText('Opzioni avanzate', { exact: true }).click();
-  assert.equal(await firstEditFrame.getAttribute('data-value'), 'full-art');
-  await choose(firstEditFrame, 'extended-art');
-  await deckSettings().getByRole('button', { name: 'Fatto', exact: true }).click();
-  await deckSettings().waitFor({ state: 'hidden' });
-  await pressElement('Testo');
-  await inspector.getByText('Se cambi l’allineamento del testo, l’editor applica il template Illustrazione estesa.').waitFor();
-  await chooseAlign('Destra');
-  assert.equal(await frameIs('Illustrazione estesa'), true);
-  await chooseAlign('Come nella cornice');
-  await chooseFrame('Originale (scansione)');
   await cardTab.click();
-  await inspector.getByText('Se modifichi un campo, la carta passa allo stile Illustrazione estesa, così il testo si può riscrivere. Puoi annullare.').waitFor();
   await cardText.fill('Pesca una carta.');
   await frameTab.click();
-  assert.equal(await frameIs('Illustrazione estesa'), true);
+  assert.equal(await frameIs('Frame originale'), true);
   await page.waitForFunction(async () => {
     const [project] = await window.proxy.projects();
     const saved = await window.proxy.open(project.id);
-    return saved.printingEditTemplate === 'extended-art' && saved.cards[0].frame.template === 'extended-art';
+    return saved.cards[0].frame.kind === 'printing' && saved.cards[0].fields.rules === 'Pesca una carta.'
+      && saved.printingEditTemplate === undefined;
   });
-  await page.waitForFunction(() => {
-    const canvas = document.querySelector('.stage canvas');
-    if (canvas?.width !== 744) return false;
-    const context = canvas.getContext('2d');
-    const red = y => context.getImageData(0, y, 1, 1).data[0];
-    return red(0) < red(100) && red(100) < red(300);
-  });
+  await page.waitForFunction(() => document.querySelector('.stage canvas')?.width === 744);
   await cardTab.click();
   assert.equal(await cardText.inputValue(), 'Pesca una carta.');
   await page.locator('.source').getByText('Magic 2011').waitFor();
@@ -756,7 +732,7 @@ try {
   assert.equal(await mirrorSelect.getAttribute('data-value'), mirrorSource);
   await bolt.click();
   await frameTab.click();
-  await chooseFrame('Originale (scansione)');
+  await chooseFrame('Frame originale');
   await moon.click();
   await backSide.click();
   await mirrorWarning.waitFor();
@@ -776,7 +752,7 @@ try {
   await frameTab.click();
   // With no source left, the copy choice and its card select are no longer offered.
   assert.equal(await mirrorSelect.count(), 0);
-  assert.equal(await frameIs('Originale (scansione)'), true);
+  assert.equal(await frameIs('Frame originale'), true);
   await undoChange.click();
   await backSide.click();
   await frameTab.click();
@@ -798,7 +774,7 @@ try {
   // After the reset the card is back to its own style: the copy select closes and the frame tiles show.
   assert.equal(await mirrorSelect.count(), 0);
   assert.equal(await inspector.getByRole('radio', { name: 'Stile proprio', exact: true }).isChecked(), true);
-  assert.equal(await frameIs('Originale (scansione)'), true);
+  assert.equal(await frameIs('Frame originale'), true);
   await page.waitForFunction(async ({ id, setId }) => {
     const [project] = await window.proxy.projects();
     const [parent, child] = (await window.proxy.open(project.id)).cards;
@@ -810,6 +786,8 @@ try {
   await electron.evaluate(() => globalThis.setSmokeFiles('art'));
   await page.getByRole('button', { name: 'Modifica in blocco' }).click();
   await page.getByRole('button', { name: 'Scegli file' }).click();
+  // The card already carries its own artwork, so the matched row stays unaccepted until the user opts to replace it.
+  await page.getByLabel('Sostituisci', { exact: true }).check();
   await page.getByRole('button', { name: 'Applica a 1 carta' }).click();
   await page.getByText('Modificata 1 carta').waitFor();
   await page.getByRole('button', { name: 'Annulla ultima modifica' }).click();
@@ -818,6 +796,11 @@ try {
   await openDeckSettings();
   assert.ok(await deckStyle().getByRole('radio', { name: 'Full art', exact: true }).isChecked());
   await closeDeckSettings();
+  // The frame editor takes a card without custom positions as its sample: reset the one edited above.
+  await resetCard.click();
+  await resetDialog.getByRole('button', { name: 'Ripristina', exact: true }).click();
+  await resetDialog.waitFor({ state: 'hidden' });
+  await cardTab.click();
   await cardText.fill('Pesca una carta. {R}');
   await page.getByRole('button', { name: 'Personalizza cornice', exact: true }).click();
   await openAdvancedSections();
@@ -865,16 +848,16 @@ try {
   await frameEditor.getByLabel('Rosso', { exact: true }).fill('#00ffff');
   // Each element holds its own color source; the dividers have theirs in the dividers section.
   const textElements = [['title', 'Nome'], ['rules', 'Regole'], ['type', 'Tipo']];
-  const colorSource = async name => {
+  const colorSource = async (name, tile) => {
     await editorSection(name).click();
-    return frameEditor.getByRole('combobox', { name: 'Colore', exact: true });
+    await frameEditor.getByRole('radio', { name: tile, exact: true }).click();
   };
   for (const [area, name] of textElements) {
-    await choose(await colorSource(name), 'card');
+    await colorSource(name, 'Dalla carta');
     await verifySymbolPixels('.stage .card-preview canvas', [255, 0, 255], [area]);
-    await choose(await colorSource(name), 'text');
+    await colorSource(name, 'Colore del testo');
   }
-  for (const [, name] of textElements) await choose(await colorSource(name), 'card');
+  for (const [, name] of textElements) await colorSource(name, 'Dalla carta');
   // A custom divider color shows its swatch; the stats border default then follows it.
   await editorSection('Divisori').click();
   const dividerColor = frameEditor.getByRole('combobox', { name: 'Divisori', exact: true });

@@ -24,6 +24,7 @@ import {
 import { projectCards, templateAppearance } from '../shared/templates.js';
 import { openCardArchive } from './card-archive.js';
 import { getCard, printings, resolveDeck, search } from './catalog.js';
+import { backfillPrinting } from './printing-backfill.js';
 import { listSystemFonts } from './fonts.js';
 import {
   assetInfo, deleteProject, getProject, imageLimit, listProjects, missingAssets, readAsset, readLimitedFile, saveProject, storeImage
@@ -128,12 +129,21 @@ function queueRender<T>(run: () => Promise<T>) {
   return job;
 }
 
+/** Cards saved before the original frame was rebuilt get their printing data here, since this process owns the project. */
+async function getRenderable(id: string) {
+  const project = await getProject(id);
+  const patched = await backfillPrinting(project, printingId => getCard(printingId, false));
+  if (!patched) return project;
+  await saveProject(patched);
+  return patched;
+}
+
 async function exportProject(id: string, path: string, request: ExportRequest) {
-  return result(await queueRender(async () => renderFile(await getProject(id), path, request)));
+  return result(await queueRender(async () => renderFile(await getRenderable(id), path, request)));
 }
 
 async function previewCard(projectId: string, options: z.infer<typeof previewOptions>) {
-  const bytes = await queueRender(async () => withRenderer(await getProject(projectId), { format: 'preview', options }, async (_renderer, response) => {
+  const bytes = await queueRender(async () => withRenderer(await getRenderable(projectId), { format: 'preview', options }, async (_renderer, response) => {
     if (!('data' in response)) throw new Error('Preview failed.');
     return response.data;
   }));
@@ -194,9 +204,10 @@ function modelReference() {
     editing: {
       patches: 'update_cards, update_project and update_assets use JSON merge patch (RFC 7396): objects merge recursively, null deletes a key, arrays and scalars replace. A frame with a different kind than the current one replaces it.',
       cardKeys: { front: frontKeys, back: backKeys, source: sourceKeys }, projectKeys,
+      cardFields: ['name', 'mana', 'type', 'rules', 'flavor', 'artist', 'power', 'toughness', 'loyalty', 'defense'],
       assets: 'Images are referenced by 64-hex asset IDs from import_image, import_image_data or apply_artwork_folder. Card art goes in card.art; frame PNGs (transparent) in frame.asset.',
       frames: {
-        printing: { kind: 'printing', artZone: '{x,y,w,h} in percent, optional' },
+        printing: { kind: 'printing', artZone: '{x,y,w,h} in percent, optional', note: 'Original frame rebuilt from the printing; text edits are drawn on it and never change the frame. artZone overrides the art window.' },
         builtIn: { kind: 'modern | classic', tone: tones },
         template: { kind: 'template', template: Object.keys(templateNames), appearance: 'optional TemplateAppearance, see get_schema' },
         custom: { kind: 'custom', asset: '<asset id>', zones: 'all of art, title, type, rules, stats, artist as percent rects', textColor: '#rrggbb', fontFamily: 'string', appearance: 'optional' },
@@ -342,7 +353,7 @@ function createServer() {
   });
 
   server.registerTool('update_project', {
-    description: 'Merge-patch project settings: name, frame (shared frame for all cards), printingEditTemplate, fullArtBase, templateAppearances. Set a key to null to remove it. See describe_model.',
+    description: 'Merge-patch project settings: name, frame (shared frame for all cards), fullArtBase, templateAppearances. Set a key to null to remove it. See describe_model.',
     inputSchema: z.object({ projectId, patch }), annotations: write
   }, ({ projectId, patch }) => edit(projectId, project => ({ project: patchProject(project, patch), data: {} })));
 

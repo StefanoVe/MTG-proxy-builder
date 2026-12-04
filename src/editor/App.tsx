@@ -3,12 +3,13 @@ import { Select } from './Select.js';
 import type { Locale, MessageKey } from '../shared/i18n.js';
 import { errorMessage, LocalizedError } from '../shared/i18n.js';
 import { useI18n } from './i18n.js';
-import { clearInvalidFrameMirrors, usesProjectFrame, customFrameAppearance, frameAppearance, frameMirrorFor, newTemplate, presetFrame, projectCards, projectFrame, projectFrameResolver, templateAppearance } from '../shared/templates.js';
+import { clearInvalidFrameMirrors, usesProjectFrame, customFrameAppearance, frameAppearance, frameMirrorFor, presetFrame, projectCards, projectFrame, projectFrameResolver, templateAppearance } from '../shared/templates.js';
 import type { CustomFrame } from '../shared/templates.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { assetURL, blankCard, cardSide, frameColorNames, frameColors, createCard, createProject, defaultCrop, defaultZones, isCardModified, isSideStyled, isTemplate, rebaseBackSide, sideFrameSettings, sideOrientation, sideState, templateNames } from '../shared/model.js';
+import { assetURL, blankCard, cardSide, frameColorNames, frameColors, createCard, createProject, defaultCrop, defaultZones, isCardModified, isSideStyled, rebaseBackSide, sideFrameSettings, sideState } from '../shared/model.js';
 import type { Card, DeckEntry, FrameColor, FrameSet, Printing, Project, Rect, Template, TemplateAppearance, Zones } from '../shared/model.js';
+import { applyPrintingPatches } from '../main/printing-backfill.js';
 import { matchesCardSearch, parseDeckRows } from '../shared/deck.js';
 import { cardsWithSharedArt } from '../shared/shared-art.js';
 import { loadDeckCards } from '../shared/deck-import.js';
@@ -30,14 +31,14 @@ import type { EditorPreviewState, FrameEditorTab } from './TemplateEditor.js';
 import { withStatsSample } from './StatsEditor.js';
 import { effectExtent } from './template-effects.js';
 import { ProjectFrameSelect } from './ProjectFrameSelect.js';
-import { detectedArtZone, pngArtZone } from './compose.js';
+import { pngArtZone } from './compose.js';
 
 type ExportMode = 'sheet' | 'cards';
 type Panel = 'deck' | 'deck-settings' | 'batch' | 'print' | ExportMode | 'frames' | 'switch-project';
 type WorkspacePane = 'deck' | 'preview' | 'properties';
 type FrameSettings = Pick<Card, 'zoneOverrides' | 'hiddenZones' | 'dividerOverrides' | 'statsOverrides' | 'textAlignOverrides' | 'textStyleOverrides'>;
 const workspacePanes: WorkspacePane[] = ['deck', 'preview', 'properties'];
-const usesArt = (card: Card) => card.source.editable && card.frame.kind !== 'printing';
+const usesArt = (card: Card) => card.source.editable;
 const imageKey = (projectId: string, card: Card) => `${projectId}/${card.id}/${card.source.printingId}/${usesArt(card) ? 'art' : 'scan'}`;
 const needsImages = (card: Card) => !!card.source.printingId && (usesArt(card)
   ? !(card.art || card.source.images.art) : !card.source.images.front);
@@ -296,6 +297,15 @@ export function App() {
       setFuture([]);
       lastHistory.current = 0;
     }).catch(() => {});
+  }), []);
+  useEffect(() => window.proxy.onPrintingPatches((projectId, patches) => {
+    const current = live.current;
+    if (!current || current.id !== projectId) return;
+    const next = applyPrintingPatches(current, new Map(patches));
+    if (!next) return;
+    live.current = next;
+    setProject(next);
+    void persist(next);
   }), []);
   useEffect(() => { void window.proxy.fonts().then(setSystemFonts).catch(() => {}); }, []);
   useEffect(() => {
@@ -755,11 +765,7 @@ export function App() {
 
   function changeZone(rect: Rect) {
     if (!selectedRendered || !zone || mirror) return;
-    if (selectedRendered.frame.kind === 'printing' && zone === 'art') {
-      updateSide(selectedRendered.id, { frame: { ...selectedRendered.frame, artZone: rect } }, true);
-    } else if (selectedRendered.frame.kind !== 'printing') {
-      updateSide(selectedRendered.id, { zoneOverrides: { ...selectedRendered.zoneOverrides, [zone]: rect } }, true);
-    }
+    updateSide(selectedRendered.id, { zoneOverrides: { ...selectedRendered.zoneOverrides, [zone]: rect } }, true);
   }
 
   function importDeck() {
@@ -838,7 +844,6 @@ export function App() {
   const mirrorLabelCounts = new Map<string, number>();
   for (const { label } of mirrorLabels) mirrorLabelCounts.set(label, (mirrorLabelCounts.get(label) ?? 0) + 1);
   const fullArtBase = project.templateAppearances?.['full-art'] ? undefined : project.fullArtBase;
-  const printingEditFrame = newTemplate(project.printingEditTemplate ?? 'full-art', fullArtBase);
 
   function selectStageElement(element: FrameElement) {
     setZone(element);
@@ -860,17 +865,7 @@ export function App() {
 
   async function applyArtwork(assetId: string) {
     if (!card || !selectedCard?.source.editable) return;
-    let convert = selectedCard.frame.kind === 'printing' && sideOrientation(card, back) === 'landscape';
-    if (!convert && card.source.images.back && selectedRendered?.frame.kind === 'printing'
-      && !selectedRendered.frame.artZone) {
-      const area = await detectedArtZone(selectedRendered);
-      // Special printings may place text over the artwork. Redraw this face if the
-      // automatic replacement would reach the title or the text below the illustration.
-      convert = !area || area.y < defaultZones.title.y + defaultZones.title.h
-        || area.y + area.h > defaultZones.type.y;
-    }
-    updateSide(card.id, { art: assetId, crop: defaultCrop, ...(convert && { frame: printingEditFrame }) });
-    if (convert) setZone(undefined);
+    updateSide(card.id, { art: assetId, crop: defaultCrop });
   }
 
   const deckAddActions = <>
@@ -942,7 +937,7 @@ export function App() {
         <button className="icon-label frame-editor-button" aria-label={t('frameEditor')} title={t('frameEditor')} disabled={busy} onClick={() => {
           const frame = sharedFrame ?? renderedCard?.frame;
           if (frame?.kind === 'color-set' || frame?.kind === 'custom') manageFrameSets();
-          else editTemplate(frame?.kind === 'template' ? frame.template : printingEditFrame.template);
+          else editTemplate(frame?.kind === 'template' ? frame.template : 'full-art');
         }}>
           <Icon name="settings" /><span>{t('frameEditor')}</span>
         </button>
@@ -1085,7 +1080,6 @@ export function App() {
           if (file.size > 32 * 1024 * 1024) throw new LocalizedError('imageSize');
           const asset = await window.proxy.dropped(new Uint8Array(await file.arrayBuffer()), file.name, false);
           await applyArtwork(asset.id);
-          if (renderedCard?.frame.kind === 'printing') setZone(undefined);
         });
       }}>
         {editorOpen && editorStageCard ? <>
@@ -1124,7 +1118,7 @@ export function App() {
             </div> : <Preview card={selectedRendered!} showThirds={showPreviewGuides} zone={previewZone} onZone={previewZone ? changeZone : undefined}
               onSelectElement={frameTabActive && !mirror && selectedCard?.source.editable ? selectStageElement : undefined} selectedElement={previewZone}
               hideArtworkWarning={missingArtwork}
-              onCrop={selectedCard?.source.editable && (selectedRendered?.frame.kind !== 'printing' || !!selectedCard.art) ? crop => updateSide(card.id, { crop }, true) : undefined} />}
+              onCrop={selectedCard?.source.editable ? crop => updateSide(card.id, { crop }, true) : undefined} />}
             </div>
             {compare && card.source.printingId && <div className="stage-original">
               <span>{t('original')}</span>
@@ -1178,14 +1172,9 @@ export function App() {
           setNotice({ key: usesSharedFrame ? 'frameSettingsPasted' : 'framePasted' });
         } : undefined}
         resetCard={() => setConfirmResetCard(true)}
-        update={patch => {
-          const converts = selectedRendered.frame.kind === 'printing' && !mirror && patch.frame?.kind === 'template'
-            && ('fields' in patch || 'textAlignOverrides' in patch || 'statsOverrides' in patch || 'textStyleOverrides' in patch);
-          updateSide(card.id, patch, true);
-          if (converts) setNotice({ key: 'convertedToTemplate', template: t(templateNames[printingEditFrame.template]), undo: true });
-        }}
+        update={patch => updateSide(card.id, patch, true)}
         selectAssets={selectAssets} choosePrinting={choosePrinting} zone={mirror ? undefined : zone} selectZone={setZone}
-        fullArtBase={fullArtBase} printingEditFrame={printingEditFrame}
+        fullArtBase={fullArtBase}
         savePreset={name => {
           if (selectedCard.frame.kind !== 'custom') return;
           const { asset, zones, textColor, fontFamily, appearance } = selectedCard.frame;
@@ -1235,16 +1224,6 @@ export function App() {
               if (name !== project.name) commit(value => ({ ...value, name }));
             }} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} /></label>
           <ProjectFrameSelect project={project} disabled={busy} sample={renderedCard} change={changeProjectFrame} importFrame={importProjectFrame} />
-          <details className="deck-advanced"><summary>{t('deckAdvancedOptions')}</summary>
-          <label>{t('printingEditTemplate')}<Select value={printingEditFrame.template} disabled={busy} onChange={event => {
-            const template = event.target.value;
-            if (isTemplate(template)) commit(value => ({ ...value, printingEditTemplate: template }));
-          }}>
-            {Object.keys(templateNames).filter(isTemplate).map(template =>
-              <option key={template} value={template}>{t(templateNames[template])}</option>)}
-          </Select></label>
-          <p className="muted">{t('printingEditTemplateHelp')}</p>
-          </details>
         <div className="dialog-actions"><button className="danger" disabled={busy} onClick={() => setConfirmDeleteProject(true)}>{t('deleteProject')}</button><button className="primary" onClick={() => setPanel(undefined)}>{t('deckSettingsDone')}</button></div>
       </div>}
       {panel === 'deck' && <>
@@ -1280,7 +1259,7 @@ export function App() {
         setPdfDraft(draft);
         openCardForExport('sheet', id, back);
       }} onExport={() => finishExport('pdfSaved')} />}
-      {panel === 'frames' && <FrameGallery editions={editions} active={card?.frame.kind === 'printing' ? card.source.printingId : undefined}
+      {panel === 'frames' && <FrameGallery editions={editions} active={card?.frame.kind === 'printing' ? card.source.printingId : undefined} current={card?.source.printingId}
         pending={busy} hasArt={!!(card?.art ?? card?.source.images.art)} select={(printing, keepArt) => replacePrinting(printing, true, keepArt)} />}
     </Dialog>}
   </div>;

@@ -9,7 +9,7 @@ export const inspectorMessages = {
   pasteFrameSettings: ["Incolla ritocchi", "Paste tweaks"],
   frameMirrorSuspended: ["La carta copiata usa la scansione originale: la copia riprende quando avrà una cornice modificabile.", "The copied card uses the original scan: copying resumes once it has an editable frame."],
   frameMirrorLocked: ["Per modificare questa cornice, scegli «Stile proprio».", "To edit this frame, choose “Own style”."],
-  printingEditHelp: ["Se modifichi un campo, la carta passa allo stile {template}, così il testo si può riscrivere. Puoi annullare.", "Editing a field switches the card to the {template} style so the text can be rewritten. You can undo it."],
+  printingEditHelp: ["La cornice originale viene ricostruita dall’edizione: le modifiche al testo si applicano sopra di essa.", "The original frame is rebuilt from the printing: your text edits are drawn on top of it."],
 
   // Scope of the card frame
   styleScope: ["Stile", "Style"],
