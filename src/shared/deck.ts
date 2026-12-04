@@ -44,7 +44,7 @@ export type BatchRow = { asset: Asset; cardId: string; accept: boolean };
 export type BatchKind = 'art' | 'frame';
 
 export function hasOverride(card: Card, kind: BatchKind): boolean {
-  return kind === 'art' ? !!card.art : card.frame.kind === 'custom' || card.frame.kind === 'color-set' || card.frame.kind === 'template' || card.frame.kind === 'classic' || (card.frame.kind === 'modern' && card.frame.tone !== 'auto');
+  return kind === 'art' ? !!card.art : card.frame.kind === 'custom' || card.frame.kind === 'color-set' || card.frame.kind === 'template' || card.frame.kind === 'engine-preset' || card.frame.kind === 'classic' || (card.frame.kind === 'modern' && card.frame.tone !== 'auto');
 }
 
 export function matchBatch(assets: Asset[], cards: Card[], kind: BatchKind): BatchRow[] {

@@ -1,0 +1,5 @@
+Upstream: https://github.com/joshbirnholz/cardconjurer
+Commit: 50961f62af7f3bb5a0f1980e241dfe8254962f35
+Extracted: 2026-12-04 by scripts/extract-cardconjurer.mjs (npm run frames:extract)
+Only numeric geometry and repository paths are vendored in packs.json.
+The upstream repository has no license: images and fonts are never committed and are downloaded at runtime from the pinned commit.

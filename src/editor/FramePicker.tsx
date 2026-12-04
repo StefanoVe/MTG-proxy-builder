@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { isTemplate, templateNames, tones } from '../shared/model.js';
+import { enginePresets } from '../shared/reconstruction/types.js';
+import type { EnginePreset } from '../shared/reconstruction/types.js';
 import type { Card, Project, Template, Tone } from '../shared/model.js';
 import type { MessageKey } from '../shared/i18n.js';
 import { newTemplate, presetFrame, withProjectTemplate } from '../shared/templates.js';
@@ -17,6 +19,7 @@ export type FrameChoice =
   | { kind: 'per-card' }
   | { kind: 'printing' }
   | { kind: 'modern' | 'classic'; tone: Tone }
+  | { kind: 'engine-preset'; preset: EnginePreset }
   | { kind: 'template'; template: Template }
   | { kind: 'color-set'; id: string }
   | { kind: 'preset'; id: string }
@@ -26,18 +29,20 @@ export function choiceKey(choice: FrameChoice): string {
   switch (choice.kind) {
     case 'modern': case 'classic': return choice.kind;
     case 'template': return 'template/' + choice.template;
+    case 'engine-preset': return `engine-preset/${choice.preset}`;
     case 'color-set': case 'preset': return `${choice.kind}/${choice.id}`;
     default: return choice.kind;
   }
 }
 
 /** All choices a project offers, in display order. */
-export function frameChoices(project: Pick<Project, 'frameSets' | 'presets'>, include: { perCard?: boolean; printing?: boolean; custom?: boolean } = {}): FrameChoice[] {
+export function frameChoices(project: Pick<Project, 'frameSets' | 'presets'>, include: { perCard?: boolean; printing?: boolean; custom?: boolean; enginePresets?: readonly EnginePreset[] } = {}): FrameChoice[] {
   return [
     ...(include.perCard ? [{ kind: 'per-card' } as const] : []),
     ...(include.printing ? [{ kind: 'printing' } as const] : []),
     { kind: 'modern', tone: 'auto' },
     { kind: 'classic', tone: 'auto' },
+    ...(include.enginePresets ?? []).map(preset => ({ kind: 'engine-preset', preset }) as const),
     ...Object.keys(templateNames).filter(isTemplate).map(template => ({ kind: 'template', template }) as const),
     ...(project.frameSets ?? []).map(set => ({ kind: 'color-set', id: set.id }) as const),
     ...project.presets.map(preset => ({ kind: 'preset', id: preset.id }) as const),
@@ -52,6 +57,7 @@ export function choiceFrame(choice: FrameChoice, project: Pick<Project, 'frameSe
     case 'per-card': return undefined;
     case 'printing': return { kind: 'printing' };
     case 'modern': case 'classic': return { kind: choice.kind, tone: choice.tone };
+    case 'engine-preset': return { kind: 'engine-preset', preset: choice.preset };
     case 'template': return newTemplate(choice.template, project.templateAppearances?.['full-art'] ? undefined : project.fullArtBase);
     case 'color-set': {
       const set = project.frameSets?.find(item => item.id === choice.id);
@@ -71,11 +77,19 @@ export function frameChoiceOf(frame: Card['frame'] | undefined): FrameChoice {
   switch (frame.kind) {
     case 'printing': return { kind: 'printing' };
     case 'modern': case 'classic': return { kind: frame.kind, tone: frame.tone };
+    case 'engine-preset': return { kind: 'engine-preset', preset: frame.preset };
     case 'template': return { kind: 'template', template: frame.template };
     case 'color-set': return { kind: 'color-set', id: frame.set.id };
     case 'custom': return { kind: 'custom' };
   }
 }
+
+export { enginePresets };
+
+const enginePresetLabels: Record<EnginePreset, MessageKey> = {
+  retro: 'presetRetro', '2003': 'preset2003', future: 'presetFuture', extendedart: 'presetExtendedArt',
+  borderless: 'presetBorderless', etched: 'presetEtched', fullart: 'presetFullArt'
+};
 
 const toneLabels: Record<Tone, MessageKey> = {
   auto: 'frameToneAuto', white: 'white', blue: 'blue', black: 'black', red: 'red', green: 'green',
@@ -118,7 +132,7 @@ export function FrameThumbnail({ card, label = '', icon }: { card?: Card; label?
   </span>;
 }
 
-export function FramePicker({ label, project, sample, choices, value, custom, disabled = false, compact = false, onChange, footer }: {
+export function FramePicker({ label, project, sample, choices, value, custom, disabled = false, choiceDisabled, compact = false, onChange, footer }: {
   label: string;
   project: Project;
   /** Card used to render the thumbnails. */
@@ -127,6 +141,8 @@ export function FramePicker({ label, project, sample, choices, value, custom, di
   value?: FrameChoice;
   custom?: CustomFrame;
   disabled?: boolean;
+  /** Disables single tiles, e.g. frames a card layout cannot take. */
+  choiceDisabled?: (choice: FrameChoice) => boolean;
   /** Smaller tiles without descriptions, for side panels. */
   compact?: boolean;
   onChange: (choice: FrameChoice) => void;
@@ -142,6 +158,7 @@ export function FramePicker({ label, project, sample, choices, value, custom, di
       case 'printing': return { name: t('frameOriginalScan'), detail: t('frameOriginalScanHelp') };
       case 'modern': return { name: t('normalFrame') };
       case 'classic': return { name: t('classicFrame') };
+      case 'engine-preset': return { name: t(enginePresetLabels[choice.preset]) };
       case 'template': return { name: t(templateNames[choice.template]) };
       case 'color-set': return { name: project.frameSets?.find(set => set.id === choice.id)?.name ?? '?', detail: t('frameKindColorSet') };
       case 'preset': return { name: project.presets.find(preset => preset.id === choice.id)?.name ?? '?', detail: t('frameKindSavedPng') };
@@ -177,7 +194,7 @@ export function FramePicker({ label, project, sample, choices, value, custom, di
         const checked = key === selectedKey;
         const { name, detail } = names(choice);
         const tabIndex = checked || (!selectedKey && index === 0) ? 0 : -1;
-        return <button type="button" role="radio" key={key} aria-checked={checked} tabIndex={tabIndex} disabled={disabled}
+        return <button type="button" role="radio" key={key} aria-checked={checked} tabIndex={tabIndex} disabled={disabled || choiceDisabled?.(choice)}
           className="frame-tile" title={detail ? `${name} · ${detail}` : name} onKeyDown={event => move(event, index)}
           onClick={() => onChange(choice.kind === 'modern' || choice.kind === 'classic' ? { ...choice, tone: checked && toneChoice ? toneChoice.tone : 'auto' } : choice)}>
           <FrameThumbnail card={previewCard(choice)} label={name} icon={choice.kind === 'per-card' ? 'card' : choice.kind === 'printing' ? 'edition' : undefined} />

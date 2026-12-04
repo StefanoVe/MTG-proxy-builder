@@ -9,6 +9,7 @@
   "main": "dist-main/main/main.js",
   "scripts": {
     "dev": "npm run build && electron .",
+    "dev:watch": "node scripts/dev-watch.mjs",
     "mcp": "electron . --mcp",
     "build": "tsc --noEmit && tsc -p tsconfig.main.json && vite build",
     "test": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test tests/*.test.ts",
@@ -16,7 +17,8 @@
     "dist:mac": "npm run build && electron-builder --mac",
     "dist:win": "npm run build && electron-builder --win",
     "test:desktop": "node tests/desktop-smoke.mjs",
-    "test:mcp": "node tests/mcp-smoke.mjs"
+    "test:mcp": "node tests/mcp-smoke.mjs",
+    "frames:extract": "node scripts/extract-cardconjurer.mjs"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",

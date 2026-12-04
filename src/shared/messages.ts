@@ -1,13 +1,13 @@
+import { appMessages } from './messages-app.ts';
+import { editorMessages } from './messages-editor.ts';
+import { framesetsMessages } from './messages-framesets.ts';
+import { inspectorMessages } from './messages-inspector.ts';
+import { pickerMessages } from './messages-picker.ts';
+import { previewMessages } from './messages-preview.ts';
+import { sharedMessages } from './messages-shared.ts';
 import { statsMessages } from './messages-stats.ts';
 import { symbolsMessages } from './messages-symbols.ts';
 import { visibilityMessages } from './messages-visibility.ts';
-import { previewMessages } from './messages-preview.ts';
-import { framesetsMessages } from './messages-framesets.ts';
-import { pickerMessages } from './messages-picker.ts';
-import { inspectorMessages } from './messages-inspector.ts';
-import { editorMessages } from './messages-editor.ts';
-import { appMessages } from './messages-app.ts';
-import { sharedMessages } from './messages-shared.ts';
 
 const baseMessages = {
   backToExport: ["Torna alle opzioni di esportazione", "Back to export options"],
@@ -211,13 +211,12 @@ const baseMessages = {
   noFrameSource: ["Nessuna sorgente", "No source"],
   frameMirrorLocked: ["Per modificare questa cornice, scegli Nessuna sorgente.", "To edit this frame, choose No source."],
   frameMirrorSuspended: ["Mirroring sospeso. La sorgente usa la scansione originale. La cornice tornerà a seguirla quando la sorgente userà una cornice modificabile.", "Frame mirroring is paused while the source uses its original scan. Mirroring will resume when the source uses an editable frame."],
-  printingEditTemplate: ["Cornice alla prima modifica", "Frame on first edit"],
   printingEditHelp: ["Quando modifichi i dati della stampa originale, l’editor applica il template {template}.", "Editing the original printing’s details applies the {template} template."],
-  printingAlignmentHelp: ["Se cambi l’allineamento del testo, l’editor applica il template {template}.", "Changing the text alignment applies the {template} template."],
   name: ["Nome", "Name"],
   manaCost: ["Costo di mana", "Mana cost"],
   instant: ["Istantaneo", "Instant"],
   cardText: ["Testo della carta", "Card text"],
+  flavorText: ["Testo di colore", "Flavor text"],
   power: ["Forza", "Power"],
   toughness: ["Costituzione", "Toughness"],
   restoreCatalogArt: ["Torna all’illustrazione di catalogo", "Restore catalog artwork"],
@@ -239,6 +238,14 @@ const baseMessages = {
   framePerCard: ["Per singola carta", "Per card"],
   normalFrame: ["Normale", "Normal"],
   classicFrame: ["Classica", "Classic"],
+  presetRetro: ["Retro (1993)", "Retro (1993)"],
+  preset2003: ["2003", "2003"],
+  presetFuture: ["Futuro", "Future"],
+  presetExtendedArt: ["Arte estesa", "Extended art"],
+  presetBorderless: ["Senza bordo", "Borderless"],
+  presetEtched: ["Etched", "Etched"],
+  presetFullArt: ["Arte intera", "Full art"],
+  showAllPresets: ["Mostra tutti i preset", "Show all presets"],
   projectCustomFrame: ["PNG personalizzato", "Custom PNG"],
   importProjectFrame: ["Carica cornice PNG…", "Upload PNG frame…"],
   framePresets: ["Preset di cornici", "Frame presets"],
@@ -415,8 +422,8 @@ const baseMessages = {
   detectArea: ["Rileva area in automatico", "Detect area automatically"],
   manageFrameSets: ["Gestisci set di cornici", "Manage frame sets"],
   language: ["Lingua", "Language"],
-  fullArt: ["Full art", "Full art"],
-  extendedArt: ["Illustrazione estesa", "Extended art"],
+  fullArt: ["Minimale", "Minimal"],
+  extendedArt: ["Testo su arte", "Text over art"],
   white: ["Bianco", "White"],
   blue: ["Blu", "Blue"],
   black: ["Nero", "Black"],
@@ -477,6 +484,7 @@ const baseMessages = {
   encodeImageFailed: ["Impossibile codificare l’immagine.", "Could not encode the image."],
   assetUnavailable: ["Una delle immagini salvate è illeggibile o mancante.", "A saved image is missing or unreadable."],
   adjustArtOrFrame: ["Regola l’area dell’illustrazione oppure scegli una cornice PNG.", "Adjust the artwork area or choose a PNG frame."],
+  reconstructionOffline: ["Impossibile scaricare cornice e font originali. Viene mostrata la scansione. Riprova quando sei online.", "Could not download the original frame and fonts. Showing the scan. Try again when you are online."],
   missingScanHelp: ["Scansione dell’edizione non disponibile. I dati della carta sono nel pannello a destra.", "Printing scan unavailable. Card details are in the right panel."],
   addArtHelp: ["Importa un’illustrazione per questa cornice.", "Import artwork for this frame."],
   textOverflow: ["Il testo supera lo spazio disponibile.", "The text exceeds the available space."],

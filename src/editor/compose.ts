@@ -13,27 +13,28 @@ import { drawStatsBox, drawStatsRule } from './stats-appearance.js';
 import { manaTokens, ruleWords } from '../shared/mana.js';
 import type { RuleRun } from '../shared/mana.js';
 import { drawSymbol, manaIcons } from './mana-icons.js';
+import { reconstruct } from './reconstruction/reconstruct.js';
 import { assetURL, cardSide, defaultZones, resolveStatsAppearance, sideOrientation } from '../shared/model.js';
 import type { Card, FrameTextArea, Rect, StatsAppearance } from '../shared/model.js';
-import { findArtWindow, findTransparentArtWindow } from '../shared/art-window.js';
+import { findTransparentArtWindow } from '../shared/art-window.js';
 import { pixels } from '../shared/print.js';
 
 const width = pixels.width;
 const height = pixels.height;
 const imageCache = new Map<string, Promise<HTMLImageElement>>();
 
-function loadImage(id: string) {
-  const cached = imageCache.get(id);
+function loadImage(id: string, url = assetURL(id)) {
+  const cached = imageCache.get(url);
   if (cached) return cached;
   if (imageCache.size >= 24) imageCache.delete(imageCache.keys().next().value!);
   const image = new Image();
   image.crossOrigin = 'anonymous';
-  image.src = assetURL(id);
+  image.src = url;
   const loaded = image.decode().then(() => image).catch(() => {
-    imageCache.delete(id);
+    imageCache.delete(url);
     throw new LocalizedError('assetUnavailable');
   });
-  imageCache.set(id, loaded);
+  imageCache.set(url, loaded);
   return loaded;
 }
 
@@ -70,33 +71,6 @@ export async function pngArtZone(id: string): Promise<Rect | undefined> {
   const context = canvas.getContext('2d', { willReadFrequently: true })!;
   context.drawImage(await loadImage(id), 0, 0, canvas.width, canvas.height);
   return findTransparentArtWindow(context.getImageData(0, 0, canvas.width, canvas.height));
-}
-
-const detectedWindows = new Map<string, Promise<Rect | undefined>>();
-
-export function detectedArtZone(card: Card): Promise<Rect | undefined> {
-  const { front, art } = card.source.images;
-  if (!front || !art || card.source.details?.layeredArt === false) return Promise.resolve(undefined);
-  const key = front + art;
-  const cached = detectedWindows.get(key);
-  if (cached) return cached;
-  if (detectedWindows.size >= 200) detectedWindows.delete(detectedWindows.keys().next().value!);
-  const result = Promise.all([loadImage(front), loadImage(art)]).then(([scan, illustration]) => {
-    const canvas = document.createElement('canvas');
-    const context = canvas.getContext('2d', { willReadFrequently: true })!;
-    function raster(image: HTMLImageElement, width: number, height: number) {
-      canvas.width = width;
-      canvas.height = height;
-      context.drawImage(image, 0, 0, width, height);
-      return context.getImageData(0, 0, width, height);
-    }
-    return findArtWindow(raster(scan, 126, 176), raster(illustration, 96, 96), illustration.width / illustration.height);
-  }).catch(() => {
-    detectedWindows.delete(key);
-    return undefined;
-  });
-  detectedWindows.set(key, result);
-  return result;
 }
 
 function drawRect(ctx: CanvasRenderingContext2D, r: Rect, fill: CardPaint, radius: number, stroke?: string) {
@@ -302,20 +276,6 @@ function drawRules(ctx: CanvasRenderingContext2D, text: string, r: Rect, ink: Ca
   return fits;
 }
 
-function framedPrinting(ctx: CanvasRenderingContext2D, scan: HTMLImageElement, art: HTMLImageElement, rect: Rect, crop: Card['crop']) {
-  const { width, height } = ctx.canvas;
-  const hole = templateBox(rect, width, height);
-  drawRect(ctx, hole, '#1a1d1d', 0);
-  artwork(ctx, art, hole, crop);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, width, height);
-  ctx.rect(hole.x, hole.y, hole.w, hole.h);
-  ctx.clip('evenodd');
-  ctx.drawImage(scan, 0, 0, width, height);
-  ctx.restore();
-}
-
 export async function compose(canvas: HTMLCanvasElement, card: Card, back = false): Promise<{ warning?: MessageKey }> {
   if (back) return compose(canvas, cardSide(card, true));
   const landscape = sideOrientation(card) === 'landscape';
@@ -340,22 +300,47 @@ export async function compose(canvas: HTMLCanvasElement, card: Card, back = fals
   } : undefined;
   const set = card.frame.kind === 'color-set' ? card.frame.set : undefined;
   const frameId = card.frame.kind === 'custom' ? card.frame.asset : undefined;
-  const actualPrinting = card.frame.kind === 'printing' || !card.source.editable;
-  const printedId = back ? card.source.images.back : actualPrinting ? card.source.images.front : undefined;
-  const replacement = !back && actualPrinting && card.source.editable ? card.art : undefined;
+  const rebuilt = card.source.editable && (card.frame.kind === 'printing' || card.frame.kind === 'modern' || card.frame.kind === 'classic' || card.frame.kind === 'engine-preset');
+  const actualPrinting = !card.source.editable;
+  const printedId = actualPrinting ? card.source.images.front : undefined;
   const stats = card.fields.loyalty || card.fields.defense ||
     (card.fields.power || card.fields.toughness ? `${card.fields.power}/${card.fields.toughness}` : '');
   const showStats = !!stats && !hidden.has('stats');
   const kind = card.fields.loyalty ? 'loyalty' : card.fields.defense ? 'defense' : 'pair';
   const style = resolveStatsAppearance(appearance?.statsAppearance, card.statsOverrides, kind);
   const useStatsImages = showStats && !actualPrinting && !back;
+  const drawScan = (ctx: CanvasRenderingContext2D, printed: HTMLImageElement) => {
+    if ((printed.naturalWidth > printed.naturalHeight) !== landscape) {
+      ctx.save();
+      if (landscape) { ctx.translate(width, 0); ctx.rotate(Math.PI / 2); }
+      else { ctx.translate(0, height); ctx.rotate(-Math.PI / 2); }
+      ctx.drawImage(printed, 0, 0, height, width);
+      ctx.restore();
+    } else ctx.drawImage(printed, 0, 0, width, height);
+  };
+  if (rebuilt) {
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d', { alpha: false })!;
+    try {
+      return await reconstruct(context, card, { loadAsset: loadImage, artwork });
+    } catch {
+      const scan = card.source.images.front;
+      if (!scan) throw new LocalizedError('reconstructionOffline');
+      canvas.width = width;
+      context.fillStyle = '#1a1d1d';
+      context.fillRect(0, 0, width, height);
+      drawScan(context, await loadImage(scan));
+      return { warning: 'reconstructionOffline' };
+    }
+  }
   const [art, sourceOverlay, extraOverlay, printed, icons, colorFrames, boxImage, dividerImage, decorations] = await Promise.all([
-    replacement || (!printedId && !actualPrinting && artId) ? loadImage(replacement ?? artId!) : undefined,
+    !printedId && artId ? loadImage(artId) : undefined,
     !printedId && frameId ? loadImage(frameId) : undefined,
     !actualPrinting && appearance?.overlay ? loadImage(appearance.overlay) : undefined,
     printedId ? loadImage(printedId) : undefined,
     !actualPrinting && !back ? manaIcons(card.fields.mana, card.fields.rules, appearance?.symbolOverrides) : new Map<string, HTMLImageElement>(),
-    set && !actualPrinting && !back ? Promise.all(colorFrameLayers(set, cardFrameColors(card)).map(loadImage)) : undefined,
+    set && !actualPrinting && !back ? Promise.all(colorFrameLayers(set, cardFrameColors(card)).map(id => loadImage(id))) : undefined,
     useStatsImages && style.boxAsset ? statsImage(style.boxAsset, style.transparentColor) : undefined,
     useStatsImages && style.dividerAsset && !card.fields.loyalty && !card.fields.defense ? statsImage(style.dividerAsset, style.transparentColor) : undefined,
     !actualPrinting && !back ? Promise.all((appearance?.decorations ?? []).filter(layer =>
@@ -371,28 +356,10 @@ export async function compose(canvas: HTMLCanvasElement, card: Card, back = fals
   ctx.fillStyle = '#1a1d1d';
   ctx.fillRect(0, 0, width, height);
   if (printed) {
-    const scanLandscape = printed.naturalWidth > printed.naturalHeight;
-    if (scanLandscape !== landscape) {
-      ctx.save();
-      if (landscape) { ctx.translate(width, 0); ctx.rotate(Math.PI / 2); }
-      else { ctx.translate(0, height); ctx.rotate(-Math.PI / 2); }
-      ctx.drawImage(printed, 0, 0, height, width);
-      ctx.restore();
-      return replacement ? { warning: 'adjustArtOrFrame' } : {};
-    }
-    if (replacement && art) {
-      const rect = (card.frame.kind === 'printing' ? card.frame.artZone : undefined) ?? await detectedArtZone(card);
-      if (rect) {
-        framedPrinting(ctx, printed, art, rect, card.crop);
-        return {};
-      }
-      ctx.drawImage(printed, 0, 0, width, height);
-      return { warning: 'adjustArtOrFrame' };
-    }
-    ctx.drawImage(printed, 0, 0, width, height);
+    drawScan(ctx, printed);
     return {};
   }
-  if (back || actualPrinting) throw new LocalizedError('missingScanHelp');
+  if (actualPrinting) throw new LocalizedError('missingScanHelp');
   const overlay = colorFrames && colorFrames.length > 1 ? blendColorFrames(colorFrames, width, height) : colorFrames?.[0] ?? sourceOverlay;
   const autoTextColors = appearance?.autoTextColors ?? {};
   const hasBoxPaint = style.fill !== undefined || style.borderColor !== undefined ||
@@ -494,7 +461,7 @@ export async function compose(canvas: HTMLCanvasElement, card: Card, back = fals
       if (hasPadding) ctx.restore();
     }
   }
-  const result = hidden.has('rules') || drawRules(ctx, card.fields.rules, box(zones.rules), colorForText('rules'), icons, fontFor('rules'),
+  const result = hidden.has('rules') || drawRules(ctx, card.showFlavor && card.fields.flavor.trim() ? [card.fields.rules, card.fields.flavor].filter(part => part.trim()).join('\n') : card.fields.rules, box(zones.rules), colorForText('rules'), icons, fontFor('rules'),
     textSize('rules') ?? defaultFrameTextSizes.rules, textAlign('rules'));
   if (!hidden.has('artist')) drawLine('artist', card.fields.artist, box(zones.artist), template ? 19 : 20);
   if ((template || set) && !art && !hidden.has('art')) return { warning: 'addArtHelp' };

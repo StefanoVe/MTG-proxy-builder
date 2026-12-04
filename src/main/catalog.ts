@@ -1,6 +1,8 @@
 import { errorMessage, LocalizedError, translate } from '../shared/i18n.js';
 import type { Locale } from '../shared/i18n.js';
 import { z } from 'zod';
+import type { PrintingMeta } from '../shared/reconstruction/types.js';
+import { isReconstructable } from '../shared/reconstruction/compat.js';
 import type { CardData, DeckEntry, Printing } from '../shared/model.js';
 import { normalizeName } from '../shared/deck.js';
 import { downloadImage } from './catalog-images.js';
@@ -20,13 +22,15 @@ const face = z.object({
   printed_type_line: z.string().optional(), power: z.string().optional(), toughness: z.string().optional(),
   defense: z.string().optional(), loyalty: z.string().optional(), artist: z.string().optional(),
   colors: z.array(z.enum(['W', 'U', 'B', 'R', 'G'])).optional(),
+  color_indicator: z.array(z.enum(['W', 'U', 'B', 'R', 'G'])).optional(),
   image_uris: uris.optional()
 });
 const scryCard = face.extend({
   id: z.uuid(), oracle_id: z.uuid().optional(), lang: z.string(), set: z.string(), set_name: z.string(),
   collector_number: z.string(), rarity: z.string().optional(), layout: z.string(), digital: z.boolean().default(false),
   frame: z.string().optional(), frame_effects: z.array(z.string()).nullish(),
-  border_color: z.string().optional(), full_art: z.boolean().optional(),
+  border_color: z.string().optional(), security_stamp: z.string().optional(), full_art: z.boolean().optional(),
+  set_type: z.string().optional(), promo_types: z.array(z.string()).nullish(), oversized: z.boolean().optional(), textless: z.boolean().optional(),
   colors: z.array(z.enum(['W', 'U', 'B', 'R', 'G'])).default([]),
   card_faces: z.array(face).optional(), prints_search_uri: z.url().optional()
 });
@@ -77,7 +81,8 @@ function printing(card: ScryCard): Printing {
   const thumbnail = images?.thumb ?? images?.small;
   return { id: card.id, name: card.card_faces?.length && card.name.includes(' // ') ? card.name : card.printed_name ?? card.name, set: card.set, setName: card.set_name,
     number: card.collector_number, lang: card.lang, style,
-    thumbnail: thumbnail?.startsWith('https://cards.scryfall.io/') ? thumbnail : undefined };
+    thumbnail: thumbnail?.startsWith('https://cards.scryfall.io/') ? thumbnail : undefined,
+    reconstructable: isReconstructable({ ...printingMeta(card), setType: card.set_type, promoTypes: card.promo_types ?? [], typeLine: card.type_line ?? card.card_faces?.[0]?.type_line ?? '', digital: card.digital, oversized: card.oversized, textless: card.textless }) };
 }
 
 async function paperPrinting(card: ScryCard) {
@@ -153,6 +158,20 @@ export async function resolveDeck(entries: DeckEntry[]) {
   });
 }
 
+export function printingMeta(card: ScryCard): PrintingMeta {
+  const cut = (value: string | undefined, max: number) => (value ?? '').slice(0, max);
+  const faces = card.card_faces?.length ? card.card_faces : [card];
+  return {
+    frame: cut(card.frame, 20), frameEffects: (card.frame_effects ?? []).slice(0, 20).map(effect => cut(effect, 40)),
+    borderColor: cut(card.border_color, 20), fullArt: !!card.full_art, layout: cut(card.layout, 40), rarity: cut(card.rarity, 20),
+    setCode: cut(card.set, 10), lang: cut(card.lang, 10), collectorNumber: cut(card.collector_number, 20),
+    securityStamp: card.security_stamp ? cut(card.security_stamp, 20) : undefined,
+    promoTypes: (card.promo_types ?? []).slice(0, 20).map(promo => cut(promo, 40)),
+    setType: card.set_type ? cut(card.set_type, 30) : undefined,
+    faces: faces.slice(0, 10).map(item => ({ typeLine: cut(item.type_line, 300), colors: item.colors, colorIndicator: item.color_indicator }))
+  };
+}
+
 async function image(urls: Array<string | null | undefined>, name: string) {
   return downloadImage(urls.map(url => url ?? undefined), imageLimit, headers['User-Agent'],
     async bytes => (await storeImage(bytes, name)).id);
@@ -177,7 +196,7 @@ export async function getCard(id: string, includeImages = true, locale: Locale =
   const result: CardData = {
     printingId: card.id, oracleId: card.oracle_id ?? card.id, name: card.name,
     set: card.set, setName: card.set_name, number: card.collector_number, layout: card.layout,
-    editable, colors: card.colors, images: {},
+    editable, colors: card.colors, images: {}, printing: printingMeta(card),
     orientation: ['battle', 'split', 'aftermath', 'planar', 'scheme'].includes(card.layout) || /\bBattle\b/i.test(firstFace?.type_line ?? card.type_line ?? '') ? 'landscape' : 'portrait',
     backOrientation: physicalFaces && /\bBattle\b/i.test(backFace?.type_line ?? '') ? 'landscape' : 'portrait',
     faceNames: card.card_faces?.map(face => face.printed_name ?? face.name) ?? [],
@@ -192,7 +211,8 @@ export async function getCard(id: string, includeImages = true, locale: Locale =
       })) ?? []
     },
     mana: card.mana_cost ?? firstFace?.mana_cost ?? '', type: (physicalFaces ? firstFace?.printed_type_line ?? firstFace?.type_line : card.printed_type_line ?? card.type_line) ?? '',
-    rules: (physicalFaces ? firstFace?.printed_text ?? firstFace?.oracle_text : sectionText ?? card.printed_text ?? card.oracle_text) ?? '', artist: card.artist ?? firstFace?.artist ?? '',
+    rules: (physicalFaces ? firstFace?.printed_text ?? firstFace?.oracle_text : sectionText ?? card.printed_text ?? card.oracle_text) ?? '',
+    flavor: (physicalFaces ? firstFace?.flavor_text : sections ? '' : card.flavor_text) ?? '', artist: card.artist ?? firstFace?.artist ?? '',
     power: card.power ?? firstFace?.power ?? '', toughness: card.toughness ?? firstFace?.toughness ?? '', loyalty: card.loyalty ?? firstFace?.loyalty ?? '', defense: card.defense ?? firstFace?.defense ?? ''
   };
   if (!includeImages) return result;

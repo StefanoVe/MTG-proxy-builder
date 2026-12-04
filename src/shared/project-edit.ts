@@ -25,12 +25,12 @@ export function fail<T>(schema: z.ZodType<T>, value: unknown): T {
   return parsed.data;
 }
 
-const sideKeys = ['fields', 'art', 'zoneOverrides', 'hiddenZones', 'frameOverride', 'textStyleOverrides', 'dividerOverrides',
+const sideKeys = ['fields', 'art', 'zoneOverrides', 'hiddenZones', 'showFlavor', 'frameOverride', 'textStyleOverrides', 'dividerOverrides',
   'statsOverrides', 'textAlignOverrides', 'frameMirror', 'crop', 'frame'];
 export const frontKeys = ['count', 'source', ...sideKeys];
 export const backKeys = sideKeys;
 export const sourceKeys = ['orientation', 'backOrientation', 'colors'];
-export const projectKeys = ['name', 'frame', 'printingEditTemplate', 'fullArtBase', 'templateAppearances'];
+export const projectKeys = ['name', 'frame', 'fullArtBase', 'templateAppearances'];
 
 function checkKeys(patch: Patch, allowed: string[], what: string) {
   const unknown = Object.keys(patch).filter(key => !allowed.includes(key));

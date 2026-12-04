@@ -8,14 +8,17 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { z } from 'zod';
+import type { Project } from '../shared/model.js';
 import { projectSchema } from '../shared/model.js';
 import { cardArchiveLimit, pdfMaxBytes } from '../shared/print.js';
 import { openCardArchive } from './card-archive.js';
 import { getCard, printings, resolveDeck, search } from './catalog.js';
+import { fetchPrintingPatches } from './printing-backfill.js';
 import { listSystemFonts } from './fonts.js';
 import { startMacUpdate, startWindowsUpdate } from './install-update.js';
 import { checkForUpdate, findUpdateAsset, releasesURL } from './updates.js';
-import { atomicWrite, getProject, imageLimit, imageResponse, deleteProject, listProjects, projectDir, readLimitedFile, saveProject, storeImage } from './storage.js';
+import { assetResponse } from './builtin-frames.js';
+import { atomicWrite, getProject, imageLimit, deleteProject, listProjects, projectDir, readLimitedFile, saveProject, storeImage } from './storage.js';
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'proxy-asset', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 const rendererPath = fileURLToPath(new URL('../../dist/index.html', import.meta.url));
@@ -81,7 +84,24 @@ handle('updates:install', z.tuple([]), async () => {
 });
 handle('projects:list', z.tuple([]), listProjects);
 handle('fonts:list', z.tuple([]), listSystemFonts);
-handle('projects:open', z.tuple([idSchema]), getProject);
+const backfilling = new Set<string>();
+/** Adds the printing metadata to cards saved before the original frame was rebuilt, without blocking the open. */
+function scheduleBackfill(project: Project) {
+  if (backfilling.has(project.id) || !project.cards.some(card => card.source.printingId && (!card.source.printing || card.source.printing.promoTypes === undefined))) return;
+  backfilling.add(project.id);
+  void (async () => {
+    try {
+      const found = await fetchPrintingPatches(project, async id => getCard(id, false, locale));
+      // The renderer applies the patches to its in-memory project and saves through its normal path.
+      if (found.size && window && !window.isDestroyed()) window.webContents.send('projects:printing-patches', project.id, [...found]);
+    } catch { /* the backfill is retried on the next open */ } finally { backfilling.delete(project.id); }
+  })();
+}
+handle('projects:open', z.tuple([idSchema]), async id => {
+  const project = await getProject(id);
+  scheduleBackfill(project);
+  return project;
+});
 handle('projects:save', z.tuple([projectSchema]), project => {
   writing++;
   const job = pendingSave.then(() => saveProject(project));
@@ -281,7 +301,7 @@ if (mcpRequested && !mcpEnabled) {
   });
   void app.whenReady().then(async () => {
     app.dock?.hide();
-    protocol.handle('proxy-asset', imageResponse);
+    protocol.handle('proxy-asset', assetResponse);
     const { startMcp } = await import('./mcp.js');
     startMcp();
   }).catch(error => {
@@ -296,7 +316,7 @@ if (mcpRequested && !mcpEnabled) {
     window?.focus();
   });
   void app.whenReady().then(() => {
-    protocol.handle('proxy-asset', imageResponse);
+    protocol.handle('proxy-asset', assetResponse);
     locale = resolveLocale(app.getPreferredSystemLanguages());
     createWindow();
     app.on('activate', () => { if (!window) createWindow(); });

@@ -1,7 +1,7 @@
 import { errorMessage, LocalizedError } from '../shared/i18n.js';
 import { useI18n } from './i18n.js';
 import { cardZones } from './card-zones.js';
-import { cardArtZone, sideOrientation } from '../shared/model.js';
+import { sideOrientation } from '../shared/model.js';
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import type { Card, Rect, Zones } from '../shared/model.js';
@@ -191,10 +191,9 @@ export function Preview({ card, back = false, showThirds = false, onCrop, zone, 
   const isCompare = !!compareCard && comparing;
   const shown = isCompare && compareCard ? compareCard : card;
   const live = !isCompare;
-  const zones: Zones | undefined = card.frame.kind === 'printing' ? undefined : cardZones(card);
+  const zones: Zones | undefined = cardZones(card);
   const selectable = live && !!onSelectElement && !!zones;
-  const rect = live ? guide ?? (zone === 'art' && card.frame.kind === 'printing' ? cardArtZone(card)
-    : zone && card.frame.kind !== 'printing' ? cardZones(card)[zone] : undefined) : undefined;
+  const rect = live ? guide ?? (zone ? cardZones(card)[zone] : undefined) : undefined;
   const canDrag = live && (!!rect || !!onCrop && !!(card.art ?? card.source.images.art));
   const selectedRect = live && zones && isSelectableZone(selectedElement) && !card.hiddenZones?.includes(selectedElement)
     ? zones[selectedElement] : undefined;
