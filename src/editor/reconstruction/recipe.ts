@@ -12,7 +12,7 @@ const twoFaceLayouts = ['split', 'aftermath', 'flip', 'adventure'];
 
 /** Frame kinds drawn by the reconstruction engine. */
 export const isReconstructed = (card: Card) =>
-  card.frame.kind === 'printing' || card.frame.kind === 'modern' || card.frame.kind === 'classic';
+  card.frame.kind === 'printing' || card.frame.kind === 'modern' || card.frame.kind === 'classic' || card.frame.kind === 'engine-preset';
 
 // Three colors select the gold frame; two would draw a split two-color frame.
 const toneSelection = {
@@ -32,7 +32,8 @@ export function recipeInput(card: Card): RecipeInput {
   return {
     faceMana: card.source.details?.faces.map(face => face.mana),
     printing, back, name, mana, type, rules, flavor, power, toughness, loyalty, defense, artist, colors,
-    family: card.frame.kind === 'modern' || card.frame.kind === 'classic' ? card.frame.kind : undefined
+    family: card.frame.kind === 'modern' || card.frame.kind === 'classic' ? card.frame.kind
+      : card.frame.kind === 'engine-preset' ? card.frame.preset : undefined
   };
 }
 

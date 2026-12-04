@@ -25,7 +25,7 @@ export function fail<T>(schema: z.ZodType<T>, value: unknown): T {
   return parsed.data;
 }
 
-const sideKeys = ['fields', 'art', 'zoneOverrides', 'hiddenZones', 'frameOverride', 'textStyleOverrides', 'dividerOverrides',
+const sideKeys = ['fields', 'art', 'zoneOverrides', 'hiddenZones', 'showFlavor', 'frameOverride', 'textStyleOverrides', 'dividerOverrides',
   'statsOverrides', 'textAlignOverrides', 'frameMirror', 'crop', 'frame'];
 export const frontKeys = ['count', 'source', ...sideKeys];
 export const backKeys = sideKeys;

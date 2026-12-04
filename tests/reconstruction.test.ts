@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import catalogJson from '../src/shared/reconstruction/packs.json' with { type: 'json' };
+import { fixCcBytes } from '../src/shared/reconstruction/cc-bytes.ts';
+import { fullArtBasicPackNames } from '../src/shared/reconstruction/pack-table.ts';
 import { artPlacement, choosePack, frameColors, normalizeTextBox, selectRecipe } from '../src/shared/reconstruction/select.ts';
 import type { PackCatalog, PrintingMeta, Recipe, RecipeInput } from '../src/shared/reconstruction/types.ts';
 
@@ -35,7 +37,7 @@ function check(recipe: Recipe, keys: string[] = ['title', 'type', 'rules']) {
     const box = recipe.text[key];
     assert.ok(box, `text box ${key}`);
     for (const value of [box.x, box.y, box.w, box.h, box.size]) assert.ok(value >= 0 && value <= 1, `${key} fraction ${value}`);
-    assert.equal(box.centerVertically, true);
+    assert.equal(box.centerVertically, !box.vertical);
   }
   assert.ok(recipe.fonts.length > 0);
 }
@@ -64,6 +66,19 @@ test('normalizeTextBox converts options to fractions', () => {
   const pixels = normalizeTextBox({ x: 201, y: 281.4, width: 1005, height: 140.7, size: 56.28, noVerticalCenter: true }, [2010, 2814]);
   assert.ok(Math.abs(pixels.x - 0.1) < 1e-9 && Math.abs(pixels.y - 0.1) < 1e-9 && Math.abs(pixels.size - 0.02) < 1e-9);
   assert.equal(pixels.centerVertically, false);
+});
+
+test('normalizeTextBox reads vertical titles and centers them at the top', () => {
+  const box = normalizeTextBox({ x: 0.12, y: 0.1048, width: 0.1734, height: 0.2381, size: 0.1191, font: 'japanese-title', vertical: true }, [2010, 2814]);
+  assert.equal(box.vertical, true);
+  assert.equal(box.centerVertically, false);
+});
+
+test('fixCcBytes restores the hash in SVG colors and leaves other files alone', () => {
+  const svg = new TextEncoder().encode('<path style="fill:%23007b46;"/><path style="fill:%23fff;"/>');
+  assert.equal(new TextDecoder().decode(fixCcBytes('img/frames/neo/basics/g.svg', svg)), '<path style="fill:#007b46;"/><path style="fill:#fff;"/>');
+  const png = new Uint8Array([1, 2, 3]);
+  assert.equal(fixCcBytes('img/frames/8th/w.png', png), png);
 });
 
 test('mono white creature on the 2015 frame', () => {
@@ -306,16 +321,55 @@ test('extended art, borderless, etched and full art lands pick their packs', () 
   assert.equal(choosePack(card({}, { frameEffects: ['etched'] }), catalog), 'Etched');
   const land = card({ type: 'Basic Land - Forest', mana: '', power: '', toughness: '', colors: [], rules: '({T}: Add {G}.)' }, { fullArt: true });
   const recipe = selectRecipe(land, catalog);
-  assert.equal(recipe.pack, 'ZendikarBasic-1');
+  assert.equal(recipe.pack, 'TextlessBasics2022');
   check(recipe, ['title', 'type']);
-  const symbol = catalog.packs['ZendikarBasic-1'].frames.find((frame) => frame.name === 'Green Mana Symbol');
+  const symbol = catalog.packs['TextlessBasics2022'].frames.find((frame) => frame.name === 'Green Mana Symbol');
   assert.ok(symbol && recipe.layers.some((layer) => layer.file === symbol.src), 'green mana symbol layer');
 });
 
-test('full-art basics use the Zendikar pack on the 2003 frame too', () => {
+test('full-art basics use the 2022 fallback pack on the 2003 frame too', () => {
   const recipe = selectRecipe(card({ type: 'Basic Land - Island', mana: '', power: '', toughness: '', colors: [], rules: '({T}: Add {U}.)' },
     { frame: '2003', fullArt: true }), catalog);
-  assert.equal(recipe.pack, 'ZendikarBasic-1');
+  assert.equal(recipe.pack, 'TextlessBasics2022');
+  check(recipe, ['title', 'type']);
+});
+
+/** Full-art basic land recipe for a set code, optionally with extra printing fields. */
+function fullArtBasic(type: string, meta: Partial<PrintingMeta>): Recipe {
+  const letters: Record<string, string> = { Plains: 'W', Island: 'U', Swamp: 'B', Mountain: 'R', Forest: 'G' };
+  const letter = letters[/Plains|Island|Swamp|Mountain|Forest/.exec(type)?.[0] ?? 'Forest'];
+  return selectRecipe(card({ type, mana: '', power: '', toughness: '', colors: [], rules: `({T}: Add {${letter}}.)` }, { fullArt: true, ...meta }), catalog);
+}
+
+const setBasicRows: Array<[string, string]> = [
+  ['zen', 'ZendikarBasic-1'], ['thb', 'TextlessBasics'], ['snc', 'TextlessBasicsSNC'], ['neo', 'NeoBasics'],
+  ['eoe', 'EOEBasics'], ['unf', 'Unfinity'], ['ust', 'Unstable'], ['unh', 'Unhinged'],
+];
+for (const [setCode, pack] of setBasicRows) {
+  test(`full-art basic of set ${setCode} uses the ${pack} pack`, () => {
+    const recipe = fullArtBasic('Basic Land - Forest', { setCode, frame: '2015' });
+    assert.equal(recipe.pack, pack);
+    // Some set packs (Neo, Edge of Eternities, Unfinity, Unstable, Unhinged) have no type box.
+    check(recipe, catalog.packs[pack].version?.text?.type ? ['title', 'type'] : ['title']);
+    if (pack === 'Unfinity') assert.equal(recipe.text.title?.align, 'center');
+  });
+}
+
+test('full-art basic of set dmu uses the TextlessBasics pack', () => {
+  const recipe = fullArtBasic('Basic Land - Forest', { setCode: 'dmu', frame: '2015' });
+  assert.equal(recipe.pack, 'TextlessBasics');
+  check(recipe, ['title', 'type']);
+});
+
+test('full-art basic with Universes Beyond promo type uses TextlessBasics2022UB', () => {
+  const recipe = fullArtBasic('Basic Land - Forest', { setCode: 'ltr', frame: '2015', promoTypes: ['universesbeyond'] });
+  assert.equal(recipe.pack, 'TextlessBasics2022UB');
+  check(recipe, ['title', 'type']);
+});
+
+test('snow-covered full-art basic uses the round bottom pack', () => {
+  const recipe = fullArtBasic('Basic Snow Land — Forest', { setCode: 'mh3', frame: '2015' });
+  assert.equal(recipe.pack, 'FullartBasicRoundBottom');
   check(recipe, ['title', 'type']);
 });
 
@@ -376,7 +430,7 @@ test('no frame family drops layers for any letter', () => {
       try {
         const recipe = selectRecipe(card(shape, { frame, frameEffects: effects, borderColor, fullArt }), catalog);
         // The Zendikar basic pack has no rules text box.
-        check(recipe, recipe.pack === 'ZendikarBasic-1' ? ['title', 'type'] : undefined);
+        check(recipe, fullArtBasicPackNames.includes(recipe.pack) ? ['title', 'type'] : undefined);
         const floor = frame === '1993' || frame === 'future' ? 1 : 3;
         assert.ok(recipe.layers.length >= floor, `at least ${floor} layers, got ${recipe.layers.length}`);
         const base = recipe.layers.some((layer) => {
@@ -474,4 +528,32 @@ test('artPlacement', () => {
   assert.equal(tall2003.x, 0.12);
   assert.equal(tall2003.w, 0.76);
   assert.equal(artPlacement(art, [2814, 2010], '2015', 1.62), undefined);
+});
+
+test('an engine preset replaces the look of the printing and keeps layout-driven frames', async () => {
+  const { presetApplies } = await import('../src/shared/reconstruction/select.ts');
+  const modern = card({}, {});
+  assert.equal(choosePack({ ...modern, family: 'retro' }, catalog), 'ABU');
+  assert.equal(choosePack({ ...modern, family: '2003' }, catalog), '8th');
+  assert.equal(choosePack({ ...modern, family: 'future' }, catalog), 'FutureRegular');
+  assert.equal(choosePack({ ...modern, family: 'extendedart' }, catalog), 'M15ExtendedArtNew');
+  assert.equal(choosePack({ ...modern, family: 'borderless' }, catalog), 'Borderless');
+  assert.equal(choosePack({ ...modern, family: 'etched' }, catalog), 'Etched');
+  assert.equal(choosePack({ ...modern, family: 'fullart' }, catalog), 'FullArtNew');
+  assert.equal(choosePack({ ...card({}, null), family: 'retro' }, catalog), 'ABU');
+  assert.equal(choosePack({ ...card({}, { frame: '1993', borderColor: 'white' }), family: 'borderless' }, catalog), 'Borderless');
+  check(selectRecipe({ ...modern, family: 'retro' }, catalog));
+  const walker = card({ type: 'Legendary Planeswalker - Jace', loyalty: '3' }, {});
+  assert.equal(presetApplies(modern, 'retro', catalog), true);
+  assert.equal(presetApplies(walker, 'borderless', catalog), false);
+  assert.equal(presetApplies(card({}, { layout: 'split' }), 'etched', catalog), false);
+});
+
+test('classic and modern override the frame of a catalog printing', () => {
+  const printed = card({}, { frame: '2015' });
+  assert.equal(choosePack({ ...printed, family: 'classic' }, catalog), 'Seventh');
+  assert.equal(choosePack({ ...printed, family: 'modern' }, catalog), 'M15RegularNew');
+  assert.equal(choosePack({ ...card({}, { frame: '1997' }), family: 'modern' }, catalog), 'M15RegularNew');
+  assert.equal(choosePack({ ...card({}, null), family: 'classic' }, catalog), 'Seventh');
+  check(selectRecipe({ ...printed, family: 'classic' }, catalog));
 });

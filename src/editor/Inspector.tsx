@@ -14,7 +14,10 @@ import { isCardModified } from '../shared/model.js';
 import { Icon } from './Icon.js';
 import { NumberField, StatsAppearanceControls, clampInt, sizeSteps } from './StatsAppearanceControls.js';
 import type { IconName } from './Icon.js';
-import { FramePicker, choiceFrame, frameChoiceOf, frameChoices } from './FramePicker.js';
+import { FramePicker, choiceFrame, enginePresets, frameChoiceOf, frameChoices } from './FramePicker.js';
+import { recipeInput } from './reconstruction/recipe.js';
+import { getCatalog } from './reconstruction/catalog.js';
+import { presetApplies } from '../shared/reconstruction/select.js';
 import type { FrameChoice } from './FramePicker.js';
 import { VisualChoice } from './VisualChoice.js';
 import type { VisualOption } from './VisualChoice.js';
@@ -207,6 +210,7 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
     choosingSource.current = false;
   }, [linked]);
   const [tweaksOpen, setTweaksOpen] = useState(true);
+  const [showAllPresets, setShowAllPresets] = useState(false);
   const tabButtons = useRef<Partial<Record<InspectorTab, HTMLButtonElement | null>>>({});
 
   const pasteLabel = t(sharedFrame ? 'pasteFrameSettings' : 'pasteFrame');
@@ -226,7 +230,12 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
   const deckChecked = sharedFrame && !mirrored;
   const copyChecked = mirrored || copying;
   const ownChecked = !deckChecked && !copyChecked;
-  const pickerChoices = frameChoices(project, { printing: !!card.source.printingId, custom: card.frame.kind === 'custom' });
+  const catalog = getCatalog();
+  const presetInput = card.source.editable ? recipeInput(renderedCard) : undefined;
+  const fitting = enginePresets.filter(preset => !catalog || !presetInput || presetApplies(presetInput, preset, catalog)
+    || (card.frame.kind === 'engine-preset' && card.frame.preset === preset));
+  const offeredPresets = showAllPresets ? enginePresets : fitting;
+  const pickerChoices = frameChoices(project, { printing: !!card.source.printingId, custom: card.frame.kind === 'custom', enginePresets: offeredPresets });
   const pickerValue: FrameChoice = renderedCard.frame.kind === 'color-set'
     ? { kind: 'color-set', id: renderedCard.frame.set.id } : frameChoiceOf(card.frame);
 
@@ -249,7 +258,7 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
       visual: <span className="size-visual" style={{ fontSize: `${(14 * step.value) / frameSize}px` }}>Aa</span>
     }))
   ];
-  const tweakCount = Object.keys(card.zoneOverrides ?? {}).length + (card.hiddenZones?.length ?? 0)
+  const tweakCount = Object.keys(card.zoneOverrides ?? {}).length + (card.hiddenZones?.length ?? 0) + (card.showFlavor ? 1 : 0)
     + Object.values(card.dividerOverrides ?? {}).filter(value => value !== undefined).length
     + (Object.values(card.statsOverrides ?? {}).some(value => value !== undefined) ? 1 : 0)
     + Object.keys(card.textAlignOverrides ?? {}).length
@@ -434,7 +443,8 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
         </>}
 
         {ownChecked && <>
-          <FramePicker compact label={t('frame')} project={project} sample={renderedCard} choices={pickerChoices} value={pickerValue} custom={custom} onChange={chooseFrame} />
+          <FramePicker compact label={t('frame')} project={project} sample={renderedCard} choices={pickerChoices} value={pickerValue} custom={custom} onChange={chooseFrame}
+            footer={fitting.length < enginePresets.length && <label className="check"><input type="checkbox" checked={showAllPresets} onChange={event => setShowAllPresets(event.target.checked)} />{t('showAllPresets')}</label>} />
           {colorSet && <p className="muted">{t('frameApplied', { colors: colorsForFrame(cardFrameColors(renderedCard), colorSet.mix).map(color => t(frameColorNames[color])).join(' / ') })}</p>}
         </>}
         {(colorSet || renderedCard.frame.kind === 'custom') && <>
@@ -475,6 +485,7 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
                   hiddenZones: event.target.checked ? (card.hiddenZones ?? []).filter(item => item !== key) : [...(card.hiddenZones ?? []), key]
                 })} />{t(visibleSectionLabels[key])}
               </label>)}
+              <label className="check"><input type="checkbox" checked={!!card.showFlavor} onChange={event => update({ showFlavor: event.target.checked || undefined })} />{t('flavorText')}</label>
             </section>
 
             <div className="element-settings">
@@ -515,7 +526,7 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
             </div>
 
             <button type="button" className="icon-label" disabled={tweakCount === 0} onClick={() => update({
-              zoneOverrides: undefined, hiddenZones: undefined, dividerOverrides: undefined, statsOverrides: undefined,
+              zoneOverrides: undefined, hiddenZones: undefined, showFlavor: undefined, dividerOverrides: undefined, statsOverrides: undefined,
               textAlignOverrides: undefined, textStyleOverrides: undefined
             })}><Icon name="reset" /><span>{t('tweaksResetAll')}</span></button>
           </div>}

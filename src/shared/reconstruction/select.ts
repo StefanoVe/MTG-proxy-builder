@@ -1,12 +1,13 @@
 import type {
-  BottomInfoStyle, Bounds, FrameLayer, PackCatalog, PackData, PackFrame, PackTextOption, Recipe,
+  BottomInfoStyle, Bounds, EnginePreset, FrameLayer, PackCatalog, PackData, PackFrame, PackTextOption, PrintingMeta, Recipe,
   RecipeInput, SpecialLayout, TextAlign, TextBox,
 } from './types.ts';
 import { italicVariant } from './fonts.ts';
 import { planeswalkerAbilities } from './layouts.ts';
 import {
-  basicWatermarkPacks, bordersPack, bottomInfoByPack, colorNames, devoidFrames, dfcFamilies, fullArtBasicFamily, holoStampPacks,
-  layoutPacks, maskRoles, miraclePack, styleFamilies, transformIcons, transformIconsPack, ubFamilies, yearFamilies,
+  basicWatermarkPacks, bordersPack, enginePresetFrames, forcedFamilyFrames, bottomInfoByPack, colorNames, devoidFrames, dfcFamilies, fullArtBasicDefaults,
+  fullArtBasicPackNames, fullArtBasicPacksBySet, holoStampPacks, layoutPacks, maskRoles, miraclePack, styleFamilies,
+  transformIcons, transformIconsPack, ubFamilies, yearFamilies,
 } from './pack-table.ts';
 import type { DfcFamily, FamilyVariant, MaskRole } from './pack-table.ts';
 
@@ -159,10 +160,10 @@ function versionOf(catalog: PackCatalog, name: string): RawVersion | undefined {
 }
 
 /** A pack is usable when it has a version with title and type boxes and most of its images exist. */
-function usable(catalog: PackCatalog, name: string): boolean {
+function usable(catalog: PackCatalog, name: string, requireType = true): boolean {
   const pack = catalog.packs[name];
   const text = pack?.version?.text;
-  if (!pack || !text || !text.title || !text.type) return false;
+  if (!pack || !text || !text.title || (requireType && !text.type)) return false;
   const files = fileSet(catalog);
   const present = pack.frames.filter((frame) => files.has(frame.src)).length;
   return pack.frames.length > 0 && present / pack.frames.length >= 0.8;
@@ -204,7 +205,61 @@ function pickVariant(catalog: PackCatalog, variants: FamilyVariant[]): FamilyVar
   return variants.find((variant) => usable(catalog, variant.pack)) ?? variants[variants.length - 1];
 }
 
-function resolveSpec(input: RecipeInput, catalog: PackCatalog): Spec {
+/** Full-art basic land pack: the set's own pack, then the snow, Universes Beyond and regular fallbacks. Set packs may lack a type box. */
+function fullArtBasicPack(catalog: PackCatalog, input: RecipeInput): string | undefined {
+  const printing = input.printing;
+  if (!printing?.fullArt || !isBasicLand(input.type)) return undefined;
+  if (printing.frame !== '2003' && printing.frame !== '2015') return undefined;
+  const ub = printing.promoTypes?.includes('universesbeyond') || printing.securityStamp === 'triangle';
+  const candidates = [
+    fullArtBasicPacksBySet[printing.setCode.toLowerCase()],
+    /\bSnow\b/.test(input.type) ? fullArtBasicDefaults.snow : undefined,
+    ub ? fullArtBasicDefaults.ub : undefined,
+    fullArtBasicDefaults.regular,
+    'ZendikarBasic-1',
+  ];
+  return candidates.find((pack): pack is string => !!pack && usable(catalog, pack, false));
+}
+
+const isEnginePreset = (family: RecipeInput['family']): family is EnginePreset => !!family && family in enginePresetFrames;
+const isForced = (input: RecipeInput) => isEnginePreset(input.family) || (!!input.printing && !!input.family);
+// Frame effects that belong to the card itself, not to the look of one printing.
+const intrinsicEffects = ['legendary', 'enchantment', 'nyxtouched', 'snow', 'devoid', 'miracle'];
+
+/**
+ * A forced family (an engine preset, or modern/classic on a card with a printing) replaces the look of the printing: the frame year, frame effects and border come from the preset,
+ * while the layout and the card's own traits (legendary, snow, devoid, ...) stay.
+ */
+function withPreset(input: RecipeInput): RecipeInput {
+  const { family } = input;
+  if (!family || !isForced(input)) return input;
+  const preset = forcedFamilyFrames[family];
+  const base = input.printing;
+  const own = base ? base.frameEffects.filter((effect) => intrinsicEffects.includes(effect)) : [
+    ...(/enchantment (creature|artifact)/i.test(input.type) ? ['enchantment'] : []),
+    ...(/snow/i.test(input.type) ? ['snow'] : []),
+  ];
+  const printing: PrintingMeta = {
+    layout: 'normal', rarity: 'common', setCode: '', lang: 'en', collectorNumber: '', faces: [],
+    ...base,
+    frame: preset.frame,
+    frameEffects: [...own, ...preset.effects],
+    borderColor: preset.borderless ? 'borderless' : 'black',
+    fullArt: !!preset.fullArt,
+    securityStamp: undefined, promoTypes: undefined,
+  };
+  return { ...input, printing };
+}
+
+/** Whether the preset can draw the card: layout-driven frames (planeswalker, split, saga, token...) do not follow the preset. */
+export function presetApplies(input: RecipeInput, preset: EnginePreset, catalog: PackCatalog): boolean {
+  const spec = resolveSpec({ ...input, family: preset }, catalog);
+  return spec.layout === 'normal' && spec.special === 'none' && usable(catalog, spec.pack);
+}
+
+function resolveSpec(raw: RecipeInput, catalog: PackCatalog): Spec {
+  const input = withPreset(raw);
+  const forced = isForced(raw);
   const printing = input.printing;
   const effects = new Set(printing?.frameEffects ?? []);
   const type = input.type;
@@ -301,9 +356,8 @@ function resolveSpec(input: RecipeInput, catalog: PackCatalog): Spec {
     });
   }
 
-  if (printing?.fullArt && (year === '2003' || year === '2015') && isBasicLand(type) && usable(catalog, fullArtBasicFamily.pack)) {
-    return done({ pack: fullArtBasicFamily.pack, frames: fullArtBasicFamily.pack });
-  }
+  const fullArtPack = fullArtBasicPack(catalog, input);
+  if (fullArtPack) return done({ pack: fullArtPack, frames: fullArtPack });
 
   // Frame-year families with frame-effect overrides (2015 frame only).
   const familyYear = year in yearFamilies ? year : '2015';
@@ -314,7 +368,7 @@ function resolveSpec(input: RecipeInput, catalog: PackCatalog): Spec {
     const override = effects.has('etched') ? styleFamilies.etched
       : borderless ? styleFamilies.borderless
         : effects.has('extendedart') ? styleFamilies.extendedart
-          : printing.fullArt && isLand ? styleFamilies.fullart : undefined;
+          : printing.fullArt && (isLand || forced) ? styleFamilies.fullart : undefined;
     if (override && usable(catalog, override.pack)) {
       variant = { ...override };
       style = override === styleFamilies.etched ? 'Etched' : override === styleFamilies.borderless ? 'Borderless' : undefined;
@@ -570,7 +624,7 @@ function crownLayers(catalog: PackCatalog, spec: Spec, input: RecipeInput, props
   const left = findFrame(catalog, crownSpec, pack, plain(props.pinline), 'Crown');
   if (!left) return [];
   const cover = catalog.packs[spec.crowns].frames.find((frame) => /border cover/i.test(frame.name) && files.has(frame.src));
-  if (cover) staged.push({ rank: 9, layer: { file: cover.src, bounds: toBounds(cover.bounds) } });
+  if (cover && !spec.borderless) staged.push({ rank: 9, layer: { file: cover.src, bounds: toBounds(cover.bounds) } });
   staged.push({ rank: 10, layer: { file: left.src, bounds: toBounds(left.bounds) } });
   if (props.pinlineRight) {
     const right = findFrame(catalog, crownSpec, pack, plain(props.pinlineRight), 'Crown');
@@ -607,10 +661,19 @@ function borderLayer(catalog: PackCatalog, spec: Spec, input: RecipeInput): Stag
 function overlayLayers(catalog: PackCatalog, spec: Spec, input: RecipeInput, props: FrameProps): Staged[] {
   const staged: Staged[] = [];
   const files = fileSet(catalog);
-  if (spec.pack === fullArtBasicFamily.pack) {
+  if (fullArtBasicPackNames.includes(spec.pack)) {
     const letter = frameColors(input)[0];
-    const name = `${letter ? colorNames[letter] : 'Colorless'} Mana Symbol`;
-    const frame = catalog.packs[spec.pack]?.frames.find((item) => item.name === name && files.has(item.src));
+    const basicName = /Plains|Island|Swamp|Mountain|Forest/.exec(input.type)?.[0] ?? (input.name === 'Wastes' ? 'Waste' : undefined);
+    const names = [
+      `${letter ? colorNames[letter] : 'Colorless'} Mana Symbol`,
+      ...(basicName ? [`${basicName} Symbol`] : []),
+      'Land Symbol',
+      'symbol',
+    ];
+    const pack = catalog.packs[spec.pack];
+    const frame = names
+      .map((name) => pack?.frames.find((item) => item.name === name && files.has(item.src)))
+      .find((item) => item !== undefined);
     if (frame) staged.push({ rank: 8.9, layer: { file: frame.src, bounds: toBounds(frame.bounds) } });
   }
   if (isBasicLand(input.type) && input.printing?.frame === '2015' && spec.special === 'none' && spec.layout === 'normal'
@@ -710,6 +773,8 @@ export function normalizeTextBox(option: PackTextOption, canvas: [number, number
     centerVertically: option.noVerticalCenter ? false : true,
   };
   if (option.oneLine) box.oneLine = true;
+  // A vertical title starts at the top of its box: the box is sized for the glyphs, and centering put the kanji below the panel.
+  if (option.vertical === true) { box.vertical = true; box.centerVertically = false; }
   const shadowX = fx(option.shadowX);
   const shadowY = fy(option.shadowY);
   const shadowColor = typeof option.shadow === 'string' && option.shadow ? option.shadow : 'black';
@@ -767,7 +832,8 @@ export function artPlacement(art: Bounds, canvas: [number, number], frame: strin
 }
 
 /** Rebuilds the cardconjurer frame stack, text boxes and geometry for a card. */
-export function selectRecipe(input: RecipeInput, catalog: PackCatalog): Recipe {
+export function selectRecipe(raw: RecipeInput, catalog: PackCatalog): Recipe {
+  const input = withPreset(raw);
   const spec = resolveSpec(input, catalog);
   const version = versionOf(catalog, spec.pack);
   const canvas = (version?.canvas ?? DEFAULT_CANVAS) as [number, number];
@@ -783,6 +849,8 @@ export function selectRecipe(input: RecipeInput, catalog: PackCatalog): Recipe {
 
   const text: Record<string, TextBox> = {};
   for (const [key, option] of Object.entries(version?.text ?? {})) text[key] = normalizeTextBox(option, canvas);
+  // cardconjurer leaves the Unfinity title left-aligned; the real cards center it.
+  if (spec.pack === 'Unfinity' && text.title) text.title.align = 'center';
 
   const art = version?.art ?? { x: 0, y: 0, width: 1, height: 1 };
   const symbol = version?.setSymbol;

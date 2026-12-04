@@ -156,6 +156,18 @@ test('Forest dft 511 is not reconstructable', () => {
   })), false);
 });
 
+test('UNF borderless inverted full-art Forest is reconstructable', () => {
+  assert.equal(isReconstructable(card({
+    fullArt: true, borderColor: 'borderless', frameEffects: ['inverted'], typeLine: 'Basic Land - Forest', setCode: 'unf', setType: 'funny',
+  })), true);
+});
+
+test('Forest lci full-art basic without a cardconjurer pack is not reconstructable', () => {
+  assert.equal(isReconstructable(card({
+    frame: '2015', fullArt: true, borderColor: 'black', typeLine: 'Basic Land - Forest', setCode: 'lci', setType: 'expansion',
+  })), false);
+});
+
 test('Forest sld 2120 is not reconstructable', () => {
   assert.equal(isReconstructable(card({
     fullArt: true, textless: true, typeLine: 'Basic Land - Forest', setType: 'box',

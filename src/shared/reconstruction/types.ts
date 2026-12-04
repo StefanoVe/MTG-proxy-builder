@@ -36,6 +36,10 @@ export const printingMetaSchema = z.object({
 });
 export type PrintingMeta = z.infer<typeof printingMetaSchema>;
 
+/** Frame families a card face can be forced into, whatever its printings look like. `modern` and `classic` are separate frame kinds. */
+export const enginePresets = ['retro', '2003', 'future', 'extendedart', 'borderless', 'etched', 'fullart'] as const;
+export type EnginePreset = typeof enginePresets[number];
+
 export type Bounds = { x: number; y: number; w: number; h: number };
 
 /** One image of the frame stack, drawn bottom to top. */
@@ -61,6 +65,8 @@ export type TextBox = Bounds & {
   color: string;
   align: TextAlign;
   oneLine?: boolean;
+  /** One character per line, top to bottom (the Kamigawa basic land titles). */
+  vertical?: boolean;
   /** Vertically center the text block, as cardconjurer does for rules text. */
   centerVertically?: boolean;
   shadow?: { x: number; y: number; color: string };
@@ -125,8 +131,8 @@ export type RecipeInput = {
   colors: Array<'W' | 'U' | 'B' | 'R' | 'G'>;
   /** Mana cost of each face of a two-face card, to color halves whose printing data has no face colors. */
   faceMana?: string[];
-  /** Forces the family when the card is not a catalog printing: `modern` = M15, `classic` = Seventh. */
-  family?: 'modern' | 'classic';
+  /** Forces the family: `modern` = M15, `classic` = Seventh, or an engine preset. On a card with a printing the family replaces the printing's frame look. */
+  family?: 'modern' | 'classic' | EnginePreset;
 };
 
 /** One piece of parsed card text. */
@@ -143,7 +149,7 @@ export type TextRun =
 /** Raw text option captured from a cardconjurer pack, before normalization. */
 export type PackTextOption = {
   name?: string; x: number; y: number; width: number; height: number;
-  size?: number; font?: string; color?: string; align?: string; oneLine?: boolean;
+  size?: number; font?: string; color?: string; align?: string; oneLine?: boolean; vertical?: boolean;
   shadowX?: number; shadowY?: number; manaCost?: boolean; manaSpacing?: number;
   rotation?: number; [key: string]: unknown;
 };

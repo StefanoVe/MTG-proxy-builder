@@ -300,7 +300,7 @@ export async function compose(canvas: HTMLCanvasElement, card: Card, back = fals
   } : undefined;
   const set = card.frame.kind === 'color-set' ? card.frame.set : undefined;
   const frameId = card.frame.kind === 'custom' ? card.frame.asset : undefined;
-  const rebuilt = card.source.editable && (card.frame.kind === 'printing' || card.frame.kind === 'modern' || card.frame.kind === 'classic');
+  const rebuilt = card.source.editable && (card.frame.kind === 'printing' || card.frame.kind === 'modern' || card.frame.kind === 'classic' || card.frame.kind === 'engine-preset');
   const actualPrinting = !card.source.editable;
   const printedId = actualPrinting ? card.source.images.front : undefined;
   const stats = card.fields.loyalty || card.fields.defense ||
@@ -461,7 +461,7 @@ export async function compose(canvas: HTMLCanvasElement, card: Card, back = fals
       if (hasPadding) ctx.restore();
     }
   }
-  const result = hidden.has('rules') || drawRules(ctx, card.fields.rules, box(zones.rules), colorForText('rules'), icons, fontFor('rules'),
+  const result = hidden.has('rules') || drawRules(ctx, card.showFlavor && card.fields.flavor.trim() ? [card.fields.rules, card.fields.flavor].filter(part => part.trim()).join('\n') : card.fields.rules, box(zones.rules), colorForText('rules'), icons, fontFor('rules'),
     textSize('rules') ?? defaultFrameTextSizes.rules, textAlign('rules'));
   if (!hidden.has('artist')) drawLine('artist', card.fields.artist, box(zones.artist), template ? 19 : 20);
   if ((template || set) && !art && !hidden.has('art')) return { warning: 'addArtHelp' };

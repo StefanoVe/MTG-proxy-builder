@@ -1,4 +1,5 @@
 import type { PrintingMeta } from './types.ts';
+import { fullArtBasicPacksBySet, unsupportedFullArtBasicSets } from './pack-table.ts';
 
 export type CompatInput = PrintingMeta & {
   setType?: string; promoTypes?: string[]; typeLine: string;
@@ -31,9 +32,14 @@ export function isReconstructable(meta: CompatInput): boolean {
   if (!FRAMES.has(meta.frame)) return false;
   if (!BORDERS.has(meta.borderColor)) return false;
   if (REJECTED_SET_TYPES.has(setType)) return false;
-  if (meta.frameEffects.some((effect) => !FRAME_EFFECTS.has(effect))) return false;
+  // Full-art basics of mapped sets keep their frame effects and borderless border (UNF, EOE inverted/galaxy basics).
+  const fullArtBasic = meta.fullArt && (meta.frame === '2015' || meta.frame === '2003')
+    && /\bBasic\b/.test(meta.typeLine) && /\bLand\b/.test(meta.typeLine)
+    && fullArtBasicPacksBySet[meta.setCode.toLowerCase()] !== undefined;
+  if (meta.fullArt && /\bBasic\b/.test(meta.typeLine) && unsupportedFullArtBasicSets.includes(meta.setCode.toLowerCase())) return false;
+  if (!fullArtBasic && meta.frameEffects.some((effect) => !FRAME_EFFECTS.has(effect))) return false;
   if ((meta.promoTypes ?? []).some((promo) => REJECTED_PROMO_TYPES.has(promo))) return false;
   if (meta.fullArt && !((meta.frame === '2015' || meta.frame === '2003') && meta.typeLine.includes('Land'))) return false;
-  if (meta.borderColor === 'borderless' && (meta.frame !== '2015' || BORDERLESS_SET_TYPES.has(setType))) return false;
+  if (!fullArtBasic && meta.borderColor === 'borderless' && (meta.frame !== '2015' || BORDERLESS_SET_TYPES.has(setType))) return false;
   return true;
 }

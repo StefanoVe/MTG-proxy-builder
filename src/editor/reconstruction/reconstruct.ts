@@ -2,6 +2,7 @@ import type { MessageKey } from '../../shared/i18n.js';
 import type { Card, Rect } from '../../shared/model.js';
 import { ccURL } from '../../shared/reconstruction/source.js';
 import { artPlacement, frameColors, frameProps } from '../../shared/reconstruction/select.js';
+import { fullArtBasicPackNames } from '../../shared/reconstruction/pack-table.js';
 import { setSymbolPath } from '../../shared/reconstruction/set-symbol.js';
 import { buildRulesText, parseCardText } from '../../shared/reconstruction/text-parse.js';
 import type { FrameLayer, Recipe, TextBox } from '../../shared/reconstruction/types.js';
@@ -21,7 +22,9 @@ export type ReconstructDeps = {
   artwork: (ctx: CanvasRenderingContext2D, image: HTMLImageElement, rect: Rect, crop: Card['crop']) => void;
 };
 
-const basicReminder = /^\s*\(\{T\}: Add \{[WUBRGC]\}\.\)\s*$/;
+const basicKanji: Record<string, string> = { Plains: '平地', Island: '島', Swamp: '沼', Mountain: '山', Forest: '森' };
+
+const basicReminder =/^\s*\(\{T\}: Add \{[WUBRGC]\}\.\)\s*$/;
 
 const ccCache = new Map<string, Promise<HTMLImageElement>>();
 
@@ -209,7 +212,9 @@ async function draw(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, ba
   const artId = card.art ?? card.source.images.art;
   // Full-art and borderless printings: the art_crop does not hold the whole art, so the printed scan is the underlay.
   const originalArt = !card.art || card.art === card.source.images.art;
-  const wholeArt = !!printing && (printing.fullArt || printing.borderColor === 'borderless' || printing.frameEffects.includes('extendedart'));
+  // A forced preset ignores the look of the printing, so its scan and art placement do not apply.
+  const own = card.frame.kind === 'engine-preset' ? undefined : printing;
+  const wholeArt = !!own && (own.fullArt || own.borderColor === 'borderless' || own.frameEffects.includes('extendedart'));
   const scanId = wholeArt && originalArt && !card.zoneOverrides?.art && !(card.frame.kind === 'printing' && card.frame.artZone) && !hidden.has('art') && W <= H
     ? (printing?.side === 1 ? card.source.images.back : card.source.images.front) : undefined;
   const symbolPath = recipe.setSymbol && info.setCode ? setSymbolPath(info.setCode, info.rarity) : '';
@@ -273,7 +278,7 @@ async function draw(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, ba
       }
       if (art && !basicFull) {
         const aspect = (art.naturalWidth || art.width) / Math.max(1, art.naturalHeight || art.height);
-        const spot = !zoneOverridden && original ? artPlacement(recipe.art, [recipe.width, recipe.height], printing?.frame, aspect) : undefined;
+        const spot = !zoneOverridden && original ? artPlacement(recipe.art, [recipe.width, recipe.height], own?.frame, aspect) : undefined;
         const inside = spot && spot.x >= zone.x / 100 - 0.02 && spot.y >= zone.y / 100 - 0.03
           && spot.x + spot.w <= (zone.x + zone.w) / 100 + 0.02 && spot.y + spot.h <= (zone.y + zone.h) / 100 + 0.03;
         if (spot && inside) {
@@ -287,6 +292,21 @@ async function draw(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, ba
           deps.artwork(ctx, art, { x: spot.x * W, y: spot.y * H, w: spot.w * W, h: spot.h * H }, card.crop);
         } else place(art, 0);
       }
+    }
+  }
+  // Translucent bars of full-art basics would show the scan's printed text: repaint those rects with a blurred scan.
+  if (scan && fullArtBasicPackNames.includes(recipe.pack)) {
+    const bands = [recipe.text.title, recipe.text.type, recipe.text.typeright, { x: 0, y: 0.925, w: 1, h: 0.075 }];
+    const pad = 0.015 * H;
+    for (const band of bands) {
+      if (!band || !(band.w > 0 && band.h > 0)) continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(band.x * W - pad, band.y * H - pad, band.w * W + 2 * pad, band.h * H + 2 * pad);
+      ctx.clip();
+      ctx.filter = `blur(${Math.round(0.012 * H)}px)`;
+      ctx.drawImage(scan, 0, 0, W, H);
+      ctx.restore();
     }
   }
   const load =(path: string) => loadCcImage(path);
@@ -315,7 +335,9 @@ async function draw(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, ba
   if (special.handled) fits = special.fits;
   else {
     put('mana', input.mana);
-    put('title', input.name);
+    // The Kamigawa basic lands print the basic type as a kanji in their title panel.
+    const kanji = input.name ? basicKanji[/Plains|Island|Swamp|Mountain|Forest/.exec(input.type)?.[0] ?? ''] : undefined;
+    put('title', recipe.pack === 'NeoBasics' ? kanji ?? '' : input.name);
     if (recipe.text.typeright) {
       // the type box of a basic frame holds the subtype on the right: "Basic Land - Forest" is split at the separator
       const sep = /\s+[—-]\s+/.exec(input.type);

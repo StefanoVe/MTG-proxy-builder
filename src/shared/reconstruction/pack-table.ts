@@ -1,4 +1,4 @@
-import type { BottomInfoStyle, SpecialLayout } from './types.ts';
+import type { BottomInfoStyle, EnginePreset, SpecialLayout } from './types.ts';
 
 /**
  * The Scryfall -> cardconjurer pack mapping, in one place.
@@ -36,6 +36,24 @@ export const yearFamilies: Record<string, FamilyVariant[]> = {
   future: [{ pack: 'FutureRegular' }],
 };
 
+/** What each engine preset stands for, in Scryfall terms: the frame year and the frame effects that choose its variant. */
+export const enginePresetFrames: Record<EnginePreset, { frame: string; effects: string[]; borderless?: boolean; fullArt?: boolean }> = {
+  retro: { frame: '1993', effects: [] },
+  '2003': { frame: '2003', effects: [] },
+  future: { frame: 'future', effects: [] },
+  extendedart: { frame: '2015', effects: ['extendedart'] },
+  borderless: { frame: '2015', effects: [], borderless: true },
+  etched: { frame: '2015', effects: ['etched'] },
+  fullart: { frame: '2015', effects: [], fullArt: true },
+};
+
+/** `modern` and `classic` force the family the same way, but only on cards that have a printing to override. */
+export const forcedFamilyFrames: Record<string, { frame: string; effects: string[]; borderless?: boolean; fullArt?: boolean }> = {
+  ...enginePresetFrames,
+  modern: { frame: '2015', effects: [] },
+  classic: { frame: '1997', effects: [] },
+};
+
 /** Variants used for frame effects on the 2015 frame. */
 export const styleFamilies = {
   extendedart: { pack: 'M15ExtendedArtNew', crowns: 'M15LegendCrownsFloatingNew', innerCrowns: 'M15InnerCrownsNew' },
@@ -50,8 +68,20 @@ export const ubFamilies = {
   extendedart: { pack: 'UBExtendedArtNew', crowns: 'UBLegendCrownsFloatingNew', innerCrowns: 'M15InnerCrownsNew', nyxVariant: 'Enchantment' },
 } satisfies Record<string, FamilyVariant>;
 
-/** Full-art basic lands (Zendikar style, also used for Battle for Zendikar full-art basics): textless frames plus a big mana symbol in the type bar. */
-export const fullArtBasicFamily: FamilyVariant = { pack: 'ZendikarBasic-1' };
+/** Full-art basic land packs by Scryfall set code (cardconjurer labels: Fullart Basics (ZEN), (THB), (SNC), Kamigawa (NEO), Edge of Eternities (EOE), Unfinity, Unstable, Unhinged). */
+export const fullArtBasicPacksBySet: Record<string, string> = {
+  zen: 'ZendikarBasic-1', bfz: 'ZendikarBasic-1', ogw: 'ZendikarBasic-1', j14: 'ZendikarBasic-1',
+  thb: 'TextlessBasics', snc: 'TextlessBasicsSNC', neo: 'NeoBasics', eoe: 'EOEBasics',
+  unf: 'Unfinity', ust: 'Unstable', unh: 'Unhinged',
+  '2xm': 'TextlessBasics', dmu: 'TextlessBasics',
+  akh: 'TextlessBasicsSNC', hou: 'TextlessBasicsSNC', znr: 'TextlessBasicsSNC', bro: 'TextlessBasicsSNC',
+};
+/** Full-art basic designs cardconjurer has no pack for: these printings are not reconstructable. */
+export const unsupportedFullArtBasicSets = ['lci', 'und', 'mid', 'vow'];
+/** Fallbacks for full-art basics of other sets: Fullart Basics (2022), its Universes Beyond variant, and the snow (round bottom) one. */
+export const fullArtBasicDefaults = { regular: 'TextlessBasics2022', ub: 'TextlessBasics2022UB', snow: 'FullartBasicRoundBottom' };
+/** Every pack used for full-art basics. */
+export const fullArtBasicPackNames = ['ZendikarBasic-1', 'TextlessBasics', 'TextlessBasicsSNC', 'NeoBasics', 'EOEBasics', 'Unfinity', 'Unstable', 'Unhinged', 'TextlessBasics2022', 'TextlessBasics2022UB', 'FullartBasicRoundBottom'];
 /** Packs with the big basic-land mana symbol images ('Island Watermark' ...) drawn in the text box of regular basics, in order of preference. */
 export const basicWatermarkPacks = ['M15LandsNew', 'M15Lands'];
 

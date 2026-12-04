@@ -57,7 +57,21 @@ export function setFlavorBars(images: typeof flavorBars) {
 }
 const isLight = (color: string) => /^(white|#fff(fff)?)$/i.test(color.trim());
 
-export function drawTextBox(ctx: CanvasRenderingContext2D, runs: TextRun[], box: TextBox, options: TextOptions): { fits: boolean; size: number } {
+/** Vertical boxes put every character on its own line. */
+function stacked(runs: TextRun[]): TextRun[] {
+  const out: TextRun[] = [];
+  for (const run of runs) {
+    if (run.kind !== 'text') { out.push(run); continue; }
+    for (const char of run.text) {
+      if (out.length) out.push({ kind: 'softNewline' });
+      out.push({ ...run, text: char });
+    }
+  }
+  return out;
+}
+
+export function drawTextBox(ctx: CanvasRenderingContext2D, sourceRuns: TextRun[], box: TextBox, options: TextOptions): { fits: boolean; size: number } {
+  const runs = box.vertical ? stacked(sourceRuns) : sourceRuns;
   const canvasW = ctx.canvas.width * (options.scaleX ?? 1);
   const canvasH = ctx.canvas.height * (options.scaleY ?? 1);
   const boxX = box.x * canvasW, boxY = box.y * canvasH;
@@ -132,6 +146,7 @@ export function drawTextBox(ctx: CanvasRenderingContext2D, runs: TextRun[], box:
       } else if (run.kind === 'symbol') {
         const diameter = manaCost ? manaCost.diameter * canvasH : size * symbolRatio;
         const spacing = size * symbolSpacing + (manaCost ? manaCost.spacing * canvasW : 0);
+        if (!manaCost && !box.oneLine && x > startX && x + diameter + spacing * 2 >= limit(y, size, offset)) flush(0);
         current.push({ x: x + spacing, item: { kind: 'symbol', symbol: run.symbol, diameter, spacing } });
         x += diameter + spacing * 2;
       } else {

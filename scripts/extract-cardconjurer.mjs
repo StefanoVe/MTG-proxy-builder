@@ -149,7 +149,7 @@ for (const name of Object.keys(packs)) {
   if (!new RegExp("['\"`]" + escapeRegExp(name) + "['\"`]").test(keepSource)) delete packs[name];
 }
 console.log(`pruned packs: kept ${Object.keys(packs).length} of ${packCount}`);
-const versionKeys = new Set(['x', 'y', 'width', 'height', 'size', 'font', 'color', 'align', 'oneLine', 'noVerticalCenter', 'shadowX', 'shadowY', 'shadow', 'manaCost', 'manaSpacing', 'manaPlacement', 'manaPrefix', 'outlineWidth', 'outlineColor', 'rotation']);
+const versionKeys = new Set(['x', 'y', 'width', 'height', 'size', 'font', 'color', 'align', 'oneLine', 'vertical', 'noVerticalCenter', 'shadowX', 'shadowY', 'shadow', 'manaCost', 'manaSpacing', 'manaPlacement', 'manaPrefix', 'outlineWidth', 'outlineColor', 'rotation']);
 for (const pack of Object.values(packs)) {
   const version = pack.version;
   if (version) {

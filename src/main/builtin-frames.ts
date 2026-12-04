@@ -1,7 +1,7 @@
 import { app } from 'electron';
 import { mkdir, readFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
-import { ccContentType, validateCcBytes } from '../shared/reconstruction/cc-bytes.js';
+import { ccContentType, fixCcBytes, validateCcBytes } from '../shared/reconstruction/cc-bytes.js';
 import { ccOrigin, ccSha, isAllowedCcPath } from '../shared/reconstruction/source.js';
 import { atomicWrite, imageResponse } from './storage.js';
 
@@ -50,7 +50,7 @@ async function ccResponse(url: URL) {
       download = ccBytes(path).finally(() => pending.delete(path));
       pending.set(path, download);
     }
-    return new Response(new Uint8Array(await download), {
+    return new Response(new Uint8Array(fixCcBytes(path, await download)), {
       headers: { 'Content-Type': ccContentType(path), 'Cache-Control': 'private, max-age=86400', 'Access-Control-Allow-Origin': '*' }
     });
   } catch {

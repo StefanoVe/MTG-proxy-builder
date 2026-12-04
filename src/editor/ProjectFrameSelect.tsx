@@ -1,4 +1,4 @@
-import { FramePicker, frameChoices } from './FramePicker.js';
+import { FramePicker, enginePresets, frameChoices } from './FramePicker.js';
 import type { FrameChoice } from './FramePicker.js';
 import type { Card, Project } from '../shared/model.js';
 import { useI18n } from './i18n.js';
@@ -10,6 +10,7 @@ function frameValue(frame: Project['frame']): FrameChoice {
   switch (frame.kind) {
     case 'printing': return { kind: 'printing' };
     case 'modern': case 'classic': return { kind: frame.kind, tone: frame.tone };
+    case 'engine-preset': return { kind: 'engine-preset', preset: frame.preset };
     case 'template': return { kind: 'template', template: frame.template };
     case 'color-set': return { kind: 'color-set', id: frame.id };
     case 'preset': return { kind: 'preset', id: frame.id };
@@ -23,6 +24,7 @@ function frameOf(choice: FrameChoice, current: Project['frame']): Project['frame
     case 'per-card': return undefined;
     case 'printing': return { kind: 'printing' };
     case 'modern': case 'classic': return { kind: choice.kind, tone: choice.tone };
+    case 'engine-preset': return { kind: 'engine-preset', preset: choice.preset };
     case 'template': return { kind: 'template', template: choice.template };
     case 'color-set': return { kind: 'color-set', id: choice.id };
     case 'preset': return { kind: 'preset', id: choice.id };
@@ -37,7 +39,7 @@ export function ProjectFrameSelect({ project, disabled, change, importFrame, sam
   const { t } = useI18n();
   const { frame } = project;
   const custom = frame?.kind === 'custom' ? frame : undefined;
-  const choices = frameChoices(project, { perCard: true, printing: true, custom: !!custom });
+  const choices = frameChoices(project, { perCard: true, printing: true, custom: !!custom, enginePresets });
 
   return <div className="deck-frame">
     <FramePicker compact label={t('projectCardStyle')} project={project} sample={sample} choices={choices}

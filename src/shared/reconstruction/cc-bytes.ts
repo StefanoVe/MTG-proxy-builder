@@ -20,6 +20,16 @@ export function ccContentType(path: string) {
   return ccContentTypes[path.split('.').pop()?.toLowerCase() ?? ''];
 }
 
+/**
+ * The Kamigawa frames write their colors as `fill:%23rrggbb`, which an SVG reads as an invalid color and draws black.
+ * Restores the hash in those color declarations; other files are returned unchanged.
+ */
+export function fixCcBytes(path: string, bytes: Uint8Array): Uint8Array {
+  if (path.split('.').pop()?.toLowerCase() !== 'svg') return bytes;
+  const text = new TextDecoder().decode(bytes).replace(/(fill|stroke|stop-color):%23([0-9a-fA-F]{3,8})/g, '$1:#$2');
+  return new TextEncoder().encode(text);
+}
+
 /** True when the bytes match the signature of the file type given by the path extension. */
 export function validateCcBytes(path: string, bytes: Uint8Array): boolean {
   switch (path.split('.').pop()?.toLowerCase()) {

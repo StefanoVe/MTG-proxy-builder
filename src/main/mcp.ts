@@ -17,6 +17,7 @@ import {
   cardSchema, createCard, createProject, defaultCrop, defaultZones, frameColors, frameSetSchema, frameTextAreas, isCardModified, presetSchema, projectSchema, statsKinds, statsStyles, templateNames, tones
 } from '../shared/model.js';
 import type { Card, Project } from '../shared/model.js';
+import { enginePresets } from '../shared/reconstruction/types.js';
 import {
   backKeys, changePrinting, copyCardStyle, customCard, deleteFrameSet, deletePreset, fail, frontKeys, hasBackFace, newAssetRefs, patchCardSide, patchProject,
   projectKeys, resetCardSide, sourceKeys, summarizeCard, upsertFrameSet, upsertPreset
@@ -209,6 +210,7 @@ function modelReference() {
       frames: {
         printing: { kind: 'printing', artZone: '{x,y,w,h} in percent, optional', note: 'Original frame rebuilt from the printing; text edits are drawn on it and never change the frame. artZone overrides the art window.' },
         builtIn: { kind: 'modern | classic', tone: tones },
+        enginePreset: { kind: 'engine-preset', preset: enginePresets.join(' | '), note: 'Forces an engine frame family whatever the card printings are; layout-driven frames (planeswalker, split, saga...) keep their own frame. Valid per card face and as project frame.' },
         template: { kind: 'template', template: Object.keys(templateNames), appearance: 'optional TemplateAppearance, see get_schema' },
         custom: { kind: 'custom', asset: '<asset id>', zones: 'all of art, title, type, rules, stats, artist as percent rects', textColor: '#rrggbb', fontFamily: 'string', appearance: 'optional' },
         colorSet: { kind: 'color-set', set: 'a frame set object (card) or id of project.frameSets (project.frame)' },

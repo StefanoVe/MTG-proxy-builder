@@ -36,7 +36,7 @@ import { pngArtZone } from './compose.js';
 type ExportMode = 'sheet' | 'cards';
 type Panel = 'deck' | 'deck-settings' | 'batch' | 'print' | ExportMode | 'frames' | 'switch-project';
 type WorkspacePane = 'deck' | 'preview' | 'properties';
-type FrameSettings = Pick<Card, 'zoneOverrides' | 'hiddenZones' | 'dividerOverrides' | 'statsOverrides' | 'textAlignOverrides' | 'textStyleOverrides'>;
+type FrameSettings = Pick<Card, 'zoneOverrides' | 'hiddenZones' | 'showFlavor' | 'dividerOverrides' | 'statsOverrides' | 'textAlignOverrides' | 'textStyleOverrides'>;
 const workspacePanes: WorkspacePane[] = ['deck', 'preview', 'properties'];
 const usesArt = (card: Card) => card.source.editable;
 const imageKey = (projectId: string, card: Card) => `${projectId}/${card.id}/${card.source.printingId}/${usesArt(card) ? 'art' : 'scan'}`;
@@ -1161,8 +1161,8 @@ export function App() {
           change: changeFrameMirror
         } : undefined}
         copyFrame={canCopyFrame ? () => {
-          const { frame, zoneOverrides, hiddenZones, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides } = selectedRendered;
-          setCopiedFrame(structuredClone({ frame, settings: { zoneOverrides, hiddenZones, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides } }));
+          const { frame, zoneOverrides, hiddenZones, showFlavor, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides } = selectedRendered;
+          setCopiedFrame(structuredClone({ frame, settings: { zoneOverrides, hiddenZones, showFlavor, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides } }));
           setNotice({ key: 'frameCopied' });
         } : undefined}
         pasteFrame={copiedFrame && !mirror ? () => {

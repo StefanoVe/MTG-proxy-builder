@@ -1,13 +1,13 @@
+import { appMessages } from './messages-app.ts';
+import { editorMessages } from './messages-editor.ts';
+import { framesetsMessages } from './messages-framesets.ts';
+import { inspectorMessages } from './messages-inspector.ts';
+import { pickerMessages } from './messages-picker.ts';
+import { previewMessages } from './messages-preview.ts';
+import { sharedMessages } from './messages-shared.ts';
 import { statsMessages } from './messages-stats.ts';
 import { symbolsMessages } from './messages-symbols.ts';
 import { visibilityMessages } from './messages-visibility.ts';
-import { previewMessages } from './messages-preview.ts';
-import { framesetsMessages } from './messages-framesets.ts';
-import { pickerMessages } from './messages-picker.ts';
-import { inspectorMessages } from './messages-inspector.ts';
-import { editorMessages } from './messages-editor.ts';
-import { appMessages } from './messages-app.ts';
-import { sharedMessages } from './messages-shared.ts';
 
 const baseMessages = {
   backToExport: ["Torna alle opzioni di esportazione", "Back to export options"],
@@ -238,6 +238,14 @@ const baseMessages = {
   framePerCard: ["Per singola carta", "Per card"],
   normalFrame: ["Normale", "Normal"],
   classicFrame: ["Classica", "Classic"],
+  presetRetro: ["Retro (1993)", "Retro (1993)"],
+  preset2003: ["2003", "2003"],
+  presetFuture: ["Futuro", "Future"],
+  presetExtendedArt: ["Arte estesa", "Extended art"],
+  presetBorderless: ["Senza bordo", "Borderless"],
+  presetEtched: ["Etched", "Etched"],
+  presetFullArt: ["Arte intera", "Full art"],
+  showAllPresets: ["Mostra tutti i preset", "Show all presets"],
   projectCustomFrame: ["PNG personalizzato", "Custom PNG"],
   importProjectFrame: ["Carica cornice PNG…", "Upload PNG frame…"],
   framePresets: ["Preset di cornici", "Frame presets"],
@@ -414,8 +422,8 @@ const baseMessages = {
   detectArea: ["Rileva area in automatico", "Detect area automatically"],
   manageFrameSets: ["Gestisci set di cornici", "Manage frame sets"],
   language: ["Lingua", "Language"],
-  fullArt: ["Full art", "Full art"],
-  extendedArt: ["Illustrazione estesa", "Extended art"],
+  fullArt: ["Minimale", "Minimal"],
+  extendedArt: ["Basico", "Basic"],
   white: ["Bianco", "White"],
   blue: ["Blu", "Blue"],
   black: ["Nero", "Black"],

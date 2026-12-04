@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Locale } from './i18n.js';
 import { manaFiles } from './mana-catalog.ts';
-import { printingMetaSchema } from './reconstruction/types.ts';
+import { enginePresets, printingMetaSchema } from './reconstruction/types.ts';
 import { manaColorKeys, manaTokens } from './mana.ts';
 
 export const assetId = z.string().regex(/^[a-f0-9]{64}$/);
@@ -149,11 +149,12 @@ export type FrameColor = typeof frameColors[number];
 export type FrameSet = z.infer<typeof frameSetSchema>;
 
 const builtInFrameSchema = z.object({ kind: z.enum(['modern', 'classic']), tone: z.enum(tones) });
+const enginePresetFrameSchema = z.object({ kind: z.literal('engine-preset'), preset: z.enum(enginePresets) });
 const templateFrameSchema = z.object({ kind: z.literal('template'), template: templateSchema, appearance: templateAppearanceSchema.optional() });
 const customFrameSchema = z.object({ kind: z.literal('custom'), asset: assetId, zones: zonesSchema, textColor: hexColor.optional(),
   fontFamily: fontFamilySchema.optional(), appearance: templateAppearanceSchema.optional() });
 const projectFrameSchema = z.discriminatedUnion('kind', [
-  builtInFrameSchema, templateFrameSchema, customFrameSchema,
+  builtInFrameSchema, enginePresetFrameSchema, templateFrameSchema, customFrameSchema,
   z.object({ kind: z.literal('color-set'), id: uuid }),
   z.object({ kind: z.literal('preset'), id: uuid }),
   /** Every catalog card keeps its original scan; custom cards keep their own frame. */
@@ -165,6 +166,8 @@ const cardSideSchema = z.object({
   art: assetId.optional(),
   zoneOverrides: zonesSchema.partial().optional(),
   hiddenZones: z.array(z.enum(['art', 'title', 'type', 'rules', 'stats', 'artist', 'decorations'])).optional(),
+  /** Prints the flavor text under the rules on built-in, template and custom frames. Off when unset. */
+  showFlavor: z.boolean().optional(),
   /** When true the side keeps its own frame even if the project defines a shared frame. */
   frameOverride: z.boolean().optional(),
   /** Per-card maximum text size, layered over the frame's text styles. */
@@ -174,7 +177,7 @@ const cardSideSchema = z.object({
   textAlignOverrides: z.partialRecord(z.enum(frameTextAreas), frameTextAlignSchema).optional(),
   frameMirror: z.object({ cardId: uuid, back: z.boolean() }).optional(),
   crop: z.object({ x: z.number().min(-1).max(1), y: z.number().min(-1).max(1), zoom: z.number().min(1).max(5) }),
-  frame: z.discriminatedUnion('kind', [builtInFrameSchema, z.object({ kind: z.literal('printing'), artZone: rect.optional() }), templateFrameSchema,
+  frame: z.discriminatedUnion('kind', [builtInFrameSchema, z.object({ kind: z.literal('printing'), artZone: rect.optional() }), enginePresetFrameSchema, templateFrameSchema,
     z.object({ kind: z.literal('color-set'), set: frameSetSchema }), customFrameSchema])
 });
 
@@ -302,8 +305,8 @@ export function sideState(card: Card): NonNullable<Card['backSide']> {
 }
 
 export function sideFrameSettings(card: Card) {
-  const { frame, zoneOverrides, hiddenZones, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides, frameOverride } = card;
-  return { frame, zoneOverrides, hiddenZones, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides, frameOverride };
+  const { frame, zoneOverrides, hiddenZones, showFlavor, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides, frameOverride } = card;
+  return { frame, zoneOverrides, hiddenZones, showFlavor, dividerOverrides, statsOverrides, textAlignOverrides, textStyleOverrides, frameOverride };
 }
 
 export function rebaseBackSide(card: Card, source: CardData): Card['backSide'] {
@@ -325,7 +328,7 @@ export function isSideStyled(side: Card): boolean {
   const defaultFrame = side.source.printingId
     ? frame.kind === 'printing' && !frame.artZone
     : frame.kind === 'modern' && frame.tone === 'auto';
-  return !defaultFrame || !!side.frameOverride || (side.hiddenZones?.length ?? 0) > 0
+  return !defaultFrame || !!side.frameOverride || (side.hiddenZones?.length ?? 0) > 0 || !!side.showFlavor
     || [side.zoneOverrides, side.textAlignOverrides, side.statsOverrides, side.dividerOverrides]
       .some(group => Object.values(group ?? {}).some(value => value !== undefined))
     || Object.values(side.textStyleOverrides ?? {}).some(value => value?.size !== undefined);
@@ -338,7 +341,7 @@ export function isCardModified(card: Card): boolean {
     ? frame.kind === 'printing' && !frame.artZone
     : frame.kind === 'modern' && frame.tone === 'auto';
   if (!defaultFrame || card.frameMirror || card.art || crop.x !== defaultCrop.x || crop.y !== defaultCrop.y || crop.zoom !== defaultCrop.zoom
-    || (card.hiddenZones?.length ?? 0) > 0
+    || (card.hiddenZones?.length ?? 0) > 0 || !!card.showFlavor
     || Object.values(card.zoneOverrides ?? {}).some(value => value !== undefined)
     || Object.values(card.textAlignOverrides ?? {}).some(value => value !== undefined)
     || Object.values(card.textStyleOverrides ?? {}).some(value => value?.size !== undefined)
