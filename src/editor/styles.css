@@ -161,6 +161,7 @@ label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 }
 .card-row strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .card-row-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.card-nickname { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .card-shared-art { display: flex; flex: none; color: #f2c94c; }
 .card-modified { display: flex; flex: none; color: var(--muted); }
 .deck-list input[type="number"] { min-height: 30px; padding: 4px 2px 4px 6px; font-variant-numeric: tabular-nums; }
@@ -279,6 +280,7 @@ input[readonly], textarea[readonly] { background: var(--rail); }
 .fields .source { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
 /* The edition name keeps a readable width; the buttons wrap below it instead of squeezing it into a vertical column. */
 .source > span { display: grid; flex: 1 1 100%; min-width: 0; gap: 2px; overflow-wrap: break-word; }
+.source > label { flex: 1 1 100%; }
 .source strong { font-weight: 550; }
 .zone-fields { display: grid; grid-template-columns: 1fr 1fr; }
 .preset-form { display: grid; gap: 8px; border-top: 1px solid var(--rule); padding-top: 16px; }

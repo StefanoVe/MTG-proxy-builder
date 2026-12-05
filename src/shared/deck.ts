@@ -3,6 +3,7 @@ import type { Asset, Card, DeckEntry } from './model.js';
 export function matchesCardSearch(card: Card, query: string, locale: string, untitled: string): boolean {
   const term = query.trim().toLocaleLowerCase(locale);
   if (!term) return true;
+  if (card.nickname?.toLocaleLowerCase(locale).includes(term)) return true;
   const sides = [card.fields, card.source, ...(card.source.details?.faces ?? [])];
   const back = card.backSide?.fields ?? card.source.details?.faces[1];
   if (back) sides.push(back);

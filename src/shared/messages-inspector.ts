@@ -21,6 +21,7 @@ export const inspectorMessages = {
   savePngFrame: ["Salva come cornice riutilizzabile", "Save as a reusable frame"],
 
   // Card and artwork tabs
+  notes: ["Notes", "Notes"],
   editionFrames: ["Cornici delle altre edizioni", "Frames from other printings"],
   statsValues: ["Valori", "Values"],
   addManaSymbol: ["Aggiungi {symbol}", "Add {symbol}"],

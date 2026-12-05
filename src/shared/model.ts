@@ -183,7 +183,9 @@ const cardSideSchema = z.object({
 
 export const cardSchema = cardSideSchema.extend({
   id: uuid, count: z.number().int().min(1).max(999), source: cardDataSchema,
-  backSide: cardSideSchema.optional()
+  backSide: cardSideSchema.optional(),
+  /** Name for finding the card in the editor, never printed. */
+  nickname: z.string().max(2000).optional()
 });
 export const presetSchema = customFrameSchema.omit({ kind: true }).extend({ id: uuid, name: z.string().trim().min(1).max(100) });
 export const projectSchema = z.object({

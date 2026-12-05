@@ -103,10 +103,14 @@ export async function search(name: string) {
       exactPrinting = printing(card);
     }
   }
+  const sameName = await request('/cards/search?' + new URLSearchParams({ q: `!"${name.replace(/"/g, '')}" game:paper`, include_extras: 'true' }));
+  const sameNamePrintings = sameName ? cardList.parse(sameName).data.filter(card => !card.digital).slice(0, 60).map(printing) : [];
   const suggestions = await request('/cards/autocomplete?include_extras=true&q=' + encodeURIComponent(name));
   const names = z.object({ data: z.array(z.string()) }).parse(suggestions ?? { data: [] }).data.slice(0, 15);
   const found = await resolveDeck(names.map(name => ({ name, count: 1 })));
-  return { exact: exactPrinting, choices: found.filter(candidate => candidate !== null && candidate.id !== exactPrinting?.id) };
+  const choices = new Map([...sameNamePrintings, ...found].filter(candidate => candidate !== null).map(candidate => [candidate.id, candidate]));
+  choices.delete(exactPrinting?.id ?? '');
+  return { exact: exactPrinting, choices: [...choices.values()] };
 }
 
 export async function printings(id: string) {
