@@ -32,6 +32,13 @@ test('added card search retains original information after edits', () => {
   }
 });
 
+test('nickname is searchable without changing the printed card', () => {
+  const nicknamed = { ...card('Lightning Bolt'), nickname: 'Bolt del mazzo rosso' };
+  assert.equal(matchesCardSearch(nicknamed, 'mazzo rosso', 'it', 'Untitled'), true);
+  assert.equal(matchesCardSearch(nicknamed, 'island', 'it', 'Untitled'), false);
+  assert.deepEqual(nicknamed.fields, card('Lightning Bolt').fields);
+});
+
 test('each physical side retains independent edits through project serialization', () => {
   const source = { ...blankCard, printingId: 'printing', name: 'Front // Back', images: { front: image, back: image, backArt: image },
     faceNames: ['Front', 'Back'], details: { rarity: '', lang: 'en', flavor: '', faces: [

@@ -858,7 +858,7 @@ export function App() {
   function resetActiveCard() {
     if (!card) return;
     if (back) update(card.id, { backSide: undefined });
-    else commit(value => ({ ...value, cards: value.cards.map(item => item.id === card.id ? { ...createCard(item.source, item.count), id: item.id, backSide: item.backSide } : item) }));
+    else commit(value => ({ ...value, cards: value.cards.map(item => item.id === card.id ? { ...createCard(item.source, item.count), id: item.id, nickname: item.nickname, backSide: item.backSide } : item) }));
     setZone(undefined);
     setConfirmResetCard(false);
   }
@@ -1060,6 +1060,7 @@ export function App() {
                     {shared && <span className="card-shared-art" title={shared} aria-hidden="true"><Icon name="warning" size={15} /></span>}
                     {modified && <span className="card-modified" title={modified} aria-hidden="true"><Icon name="edit" size={13} /></span>}
                   </span>
+                  {item.nickname && <span className="card-nickname">{item.nickname}</span>}
                   <small>{item.source.set ? `${item.source.set.toUpperCase()} · ${item.source.number}` : t('customCard')}</small>
                 </button>
                 <DeckQuantity key={item.count} card={item} change={count => update(item.id, { count })} />
@@ -1173,6 +1174,7 @@ export function App() {
         } : undefined}
         resetCard={() => setConfirmResetCard(true)}
         update={patch => updateSide(card.id, patch, true)}
+        nickname={card.nickname} renameCard={nickname => update(card.id, { nickname: nickname || undefined }, true)}
         selectAssets={selectAssets} choosePrinting={choosePrinting} zone={mirror ? undefined : zone} selectZone={setZone}
         fullArtBase={fullArtBase}
         savePreset={name => {

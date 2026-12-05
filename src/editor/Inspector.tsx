@@ -179,6 +179,9 @@ export type InspectorProps = {
   /** The deck-wide frame, when the project has one. */
   projectFrame?: Card['frame'];
   update: (patch: Partial<Card>) => void;
+  /** The card's own nickname, read from the project card; the side view does not carry it. */
+  nickname?: string;
+  renameCard: (nickname: string) => void;
   resetCard: () => void;
   selectAssets: (frame: boolean) => Promise<Asset | undefined>;
   choosePrinting: () => void;
@@ -195,7 +198,7 @@ export type InspectorProps = {
   fullArtBase?: TemplateAppearance;
 };
 
-export function Inspector({ card, renderedCard, sharedFrame, projectFrame, project, update, resetCard, choosePrinting, zone, selectZone, tab, onTabChange,
+export function Inspector({ card, renderedCard, sharedFrame, projectFrame, project, update, nickname, renameCard, resetCard, choosePrinting, zone, selectZone, tab, onTabChange,
   savePreset, editCustomFrame, copyFrame, pasteFrame, mirror }: InspectorProps) {
   const { t } = useI18n();
   const baseId = useId();
@@ -329,6 +332,8 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
     selectZone(undefined);
   }
 
+  const notesField = <label><FieldLabel icon="text">{t('notes')}</FieldLabel><textarea value={nickname ?? ''} maxLength={2000} rows={2} onChange={event => renameCard(event.target.value)} /></label>;
+
   if (!card.source.editable) return <aside id="workspace-properties" className="inspector">
     <div className="panel-title"><h2>{t('printing')}</h2><button className="icon-button" aria-label={t('resetCard')} title={t('resetCard')} disabled={!isCardModified(card)} onClick={resetCard}><Icon name="reset" /></button></div>
     <div className="fields">
@@ -336,6 +341,7 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
       <p className="muted">{card.source.setName} · {card.source.number}</p>
       {sharedFrame && <p className="muted">{t('projectFrameOriginalScan')}</p>}
       <ToolButton icon="edition" label={t('changePrinting')} onClick={choosePrinting} />
+      {notesField}
       {!card.source.details?.faces.length && <>
         {visibleFields.type && <p>{visibleFields.type}</p>}
         {visibleFields.mana && <p>{visibleFields.mana}</p>}
@@ -363,7 +369,9 @@ export function Inspector({ card, renderedCard, sharedFrame, projectFrame, proje
         {card.source.printingId && <section className="source">
           <span><strong>{card.source.setName}</strong><small>{card.source.set.toUpperCase()} · {card.source.number}</small></span>
           <ToolButton icon="edition" label={t('printings')} onClick={choosePrinting} />
+          {notesField}
         </section>}
+        {!card.source.printingId && notesField}
         {original && !mirrored && <p className="muted">{t('printingEditHelp')}</p>}
         <label><FieldLabel icon="card">{t('name')}</FieldLabel><input value={visibleFields.name} maxLength={300} onChange={event => setField('name', event.target.value)} /></label>
         <label><FieldLabel icon="mana">{t('manaCost')}</FieldLabel><input value={visibleFields.mana} maxLength={100} placeholder="{1}{U}" onChange={event => setField('mana', event.target.value)} /></label>
